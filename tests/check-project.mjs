@@ -1,0 +1,84 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import PhpParser from 'php-parser';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const failures = [];
+const assert = (condition, message) => { if (!condition) failures.push(message); };
+
+function walk(directory) {
+  return fs.readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    const full = path.join(directory, entry.name);
+    if (entry.name === 'node_modules' || entry.name === '.git') return [];
+    return entry.isDirectory() ? walk(full) : [full];
+  });
+}
+
+const files = walk(root);
+const relative = (file) => path.relative(root, file);
+const expected = [
+  'app/bootstrap.php', 'database/schema.sql', 'web/index.php',
+  'web/.htaccess', 'web/assets/styles.css', 'web/assets/app.js',
+  'templates/landing.php', 'templates/admin_dashboard.php',
+  'web/assets/fonts/allura-latin-400-normal.woff2',
+  'web/assets/fonts/cormorant-garamond-latin-400-normal.woff2',
+  'web/assets/fonts/inter-latin-400-normal.woff2',
+];
+for (const file of expected) assert(fs.existsSync(path.join(root, file)), `Fehlende Datei: ${file}`);
+
+const parser = new PhpParser({ parser: { php7: true }, ast: { withPositions: true } });
+for (const file of files.filter((item) => item.endsWith('.php'))) {
+  try {
+    parser.parseCode(fs.readFileSync(file, 'utf8'), relative(file));
+  } catch (error) {
+    failures.push(`PHP-Syntax ${relative(file)}: ${error.message}`);
+  }
+}
+
+assert(!fs.existsSync(path.join(root, 'data/guests.php')), 'Personenbezogene Gästeliste darf nicht im Repository liegen');
+assert(!fs.existsSync(path.join(root, 'config/app.php')), 'Veranstaltungsdaten dürfen nicht im Code liegen');
+assert(!fs.existsSync(path.join(root, 'web/assets/flitterwochen-qr.svg')), 'Zahlungs-QR darf nicht im Repository liegen');
+
+const publicFiles = files.filter((file) => relative(file).startsWith('web/'));
+assert(!publicFiles.some((file) => path.basename(file) === '.env'), '.env darf nicht im Web-Root liegen');
+assert(!publicFiles.some((file) => file.endsWith('.sql')), 'SQL-Dateien dürfen nicht im Web-Root liegen');
+
+const index = fs.readFileSync(path.join(root, 'web/index.php'), 'utf8');
+for (const route of ['/anmeldung', '/wunschliste', '/pinnwand', '/schnappschuesse', '/menu', '/brautpaar']) {
+  assert(index.includes(`'${route}'`), `Route fehlt: ${route}`);
+}
+const phpSource = files.filter((file) => file.endsWith('.php')).map((file) => fs.readFileSync(file, 'utf8')).join('\n');
+assert(phpSource.includes('Csrf::verify'), 'CSRF-Prüfung fehlt');
+assert(index.includes('Auth::requireGuest'), 'Gastschutz fehlt');
+assert(index.includes('Auth::requireAdmin'), 'Brautpaar-Schutz fehlt');
+assert(index.includes('reservation_limit'), 'Reservationslimit fehlt');
+assert(index.includes('FOR UPDATE'), 'Reservationslimit ist nicht gegen parallele Buchungen geschützt');
+
+const schema = fs.readFileSync(path.join(root, 'database/schema.sql'), 'utf8');
+assert(schema.includes('reservation_limit SMALLINT UNSIGNED NULL'), 'Optionale Reservationsanzahl fehlt im Schema');
+assert(schema.includes('UNIQUE KEY wishlist_item_group_unique (item_id, group_id)'), 'Mehrfachreservationen pro Wunsch fehlen');
+
+const secretPatterns = [/DB_PASSWORD[ \t]*=[ \t]*[^\s#][^\r\n]*/, /COUPLE_PASSWORD_HASH[ \t]*=[ \t]*\$2[^\r\n]*/];
+const personalDataPatterns = [
+  /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i,
+  /\bCH\d{2}(?:[ ]?\d){17}\b/,
+  /20\d{2}-\d{2}-\d{2}T\d{2}:\d{2}/,
+];
+for (const file of files.filter((item) => !item.endsWith('.svg') && !item.endsWith('package-lock.json'))) {
+  const content = fs.readFileSync(file, 'utf8');
+  for (const pattern of secretPatterns) assert(!pattern.test(content), `Mögliches Geheimnis in ${relative(file)}`);
+  for (const pattern of personalDataPatterns) assert(!pattern.test(content), `Mögliche personenbezogene oder veranstaltungsspezifische Daten in ${relative(file)}`);
+}
+for (const key of ['partner_one', 'partner_two', 'wedding_at', 'locations_json', 'bank_iban', 'photos_json']) {
+  assert(phpSource.includes(`'${key}'`), `Datenbankeinstellung fehlt: ${key}`);
+}
+
+if (failures.length) {
+  console.error(failures.map((failure) => `✗ ${failure}`).join('\n'));
+  process.exit(1);
+}
+
+console.log(`✓ ${files.filter((file) => file.endsWith('.php')).length} PHP-Dateien syntaktisch geprüft`);
+console.log('✓ Keine Gästeliste oder Veranstaltungsdaten im Code');
+console.log('✓ Web-Root, Routen, Datenbankeinstellungen, PII- und Secret-Scan geprüft');

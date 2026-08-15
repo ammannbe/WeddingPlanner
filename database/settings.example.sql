@@ -1,0 +1,22 @@
+-- Beispielstruktur ohne produktive oder personenbezogene Werte.
+-- Die Werte werden installationsspezifisch direkt in content_settings gepflegt.
+
+INSERT INTO content_settings (setting_key, setting_value) VALUES
+('site_name', ''),
+('partner_one', ''),
+('partner_two', ''),
+('timezone', 'UTC'),
+('wedding_at', ''),
+('rsvp_closes_at', ''),
+('photos_release_at', ''),
+('wall_release_at', ''),
+('menu_release_at', ''),
+('privacy_delete_at', ''),
+('change_contact', ''),
+('locations_json', '{}'),
+('photos_json', '{}'),
+('bank_iban', ''),
+('bank_account_holders', ''),
+('bank_address', ''),
+('bank_qr_svg', '')
+ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value);

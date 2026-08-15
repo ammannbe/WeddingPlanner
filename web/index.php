@@ -1,0 +1,654 @@
+<?php
+
+declare(strict_types=1);
+
+try {
+    require dirname(__DIR__) . '/app/bootstrap.php';
+
+    $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+    $path = '/' . trim(rawurldecode($path), '/');
+    if ($path === '//') {
+        $path = '/';
+    }
+
+    if ($path === '/' && request_method() === 'GET') {
+        if (Auth::guestGroup()) {
+            redirect('/willkommen');
+        }
+        if (Auth::isAdmin()) {
+            redirect('/brautpaar/dashboard');
+        }
+        $weddingAt = setting_datetime('wedding_at');
+        view('landing', [
+            'countdownExpired' => $weddingAt === null || now_in_event_timezone() >= $weddingAt,
+            'weddingAt' => $weddingAt,
+        ]);
+        exit;
+    }
+
+    if ($path === '/login' && request_method() === 'POST') {
+        require_post();
+        $name = trim((string) ($_POST['name'] ?? ''));
+        if ($name === '' || text_length($name) > 190 || !Auth::loginGuest($name)) {
+            flash('error', 'Die Anmeldung war nicht möglich. Bitte prüft die Bezeichnung auf eurer Einladung.');
+            redirect('/');
+        }
+        redirect('/willkommen');
+    }
+
+    if ($path === '/logout' && request_method() === 'POST') {
+        require_post();
+        Auth::logout();
+        header('Location: /', true, 303);
+        exit;
+    }
+
+    if ($path === '/willkommen' && request_method() === 'GET') {
+        $group = Auth::requireGuest();
+        $statement = Database::connection()->prepare('SELECT id FROM rsvp_submissions WHERE group_id = :group_id');
+        $statement->execute(['group_id' => (int) $group['id']]);
+        view('guest_home', ['group' => $group, 'rsvpSubmitted' => $statement->fetchColumn() !== false], 'Willkommen');
+        exit;
+    }
+
+    if ($path === '/infos' && request_method() === 'GET') {
+        Auth::requireGuest();
+        view('info', ['locations' => setting_json('locations_json')], 'Infos');
+        exit;
+    }
+
+    if ($path === '/anmeldung' && request_method() === 'GET') {
+        $group = Auth::requireGuest();
+        $submitted = Database::connection()->prepare('SELECT id FROM rsvp_submissions WHERE group_id = :group_id');
+        $submitted->execute(['group_id' => (int) $group['id']]);
+        if ($submitted->fetchColumn() !== false) {
+            view('rsvp_done', [], 'Anmeldung');
+            exit;
+        }
+        $rsvpClosesAt = setting_datetime('rsvp_closes_at');
+        if ($rsvpClosesAt !== null && now_in_event_timezone() > $rsvpClosesAt) {
+            view('rsvp_closed', [], 'Anmeldung geschlossen');
+            exit;
+        }
+        $statement = Database::connection()->prepare(
+            'SELECT id, display_name FROM guests WHERE group_id = :group_id ORDER BY sort_order'
+        );
+        $statement->execute(['group_id' => (int) $group['id']]);
+        view('rsvp', ['guests' => $statement->fetchAll()], 'Anmeldung');
+        exit;
+    }
+
+    if ($path === '/anmeldung' && request_method() === 'POST') {
+        require_post();
+        $group = Auth::requireGuest();
+        $rsvpClosesAt = setting_datetime('rsvp_closes_at');
+        if ($rsvpClosesAt !== null && now_in_event_timezone() > $rsvpClosesAt) {
+            flash('error', 'Der Anmeldeschluss ist bereits vorbei.');
+            redirect('/anmeldung');
+        }
+        if (($_POST['final_confirmation'] ?? '') !== '1') {
+            flash('error', 'Bitte bestätigt, dass die Anmeldung verbindlich gesendet werden soll.');
+            redirect('/anmeldung');
+        }
+
+        $guestStatement = Database::connection()->prepare(
+            'SELECT id, display_name FROM guests WHERE group_id = :group_id ORDER BY sort_order'
+        );
+        $guestStatement->execute(['group_id' => (int) $group['id']]);
+        $expectedGuests = $guestStatement->fetchAll();
+        $inputGuests = $_POST['guests'] ?? [];
+        if (!is_array($inputGuests) || count($inputGuests) !== count($expectedGuests)) {
+            flash('error', 'Die Anmeldung ist unvollständig. Bitte prüft alle Personen.');
+            redirect('/anmeldung');
+        }
+
+        $answers = [];
+        foreach ($expectedGuests as $index => $expectedGuest) {
+            $input = $inputGuests[$index] ?? null;
+            if (!is_array($input) || (int) ($input['id'] ?? 0) !== (int) $expectedGuest['id']) {
+                flash('error', 'Die Personenzuordnung ist ungültig. Bitte ladet die Seite neu.');
+                redirect('/anmeldung');
+            }
+            $attendance = (string) ($input['attendance'] ?? '');
+            if (!in_array($attendance, ['yes', 'no'], true)) {
+                flash('error', 'Bitte gebt für jede Person eine Zu- oder Absage an.');
+                redirect('/anmeldung');
+            }
+            $menuChoice = $attendance === 'yes' ? (string) ($input['menu_choice'] ?? 'vegetarian') : null;
+            if ($attendance === 'yes' && !in_array($menuChoice, ['vegetarian', 'meat'], true)) {
+                flash('error', 'Der Menüwunsch ist ungültig.');
+                redirect('/anmeldung');
+            }
+            $allergens = $attendance === 'yes' ? trim((string) ($input['allergens'] ?? '')) : '';
+            $note = $attendance === 'yes' ? trim((string) ($input['note'] ?? '')) : '';
+            if (text_length($allergens) > 1000 || text_length($note) > 1000) {
+                flash('error', 'Allergene oder Bemerkung sind zu lang.');
+                redirect('/anmeldung');
+            }
+            $answers[] = [
+                'guest_id' => (int) $expectedGuest['id'],
+                'attendance' => $attendance,
+                'menu_choice' => $menuChoice,
+                'allergens' => $allergens !== '' ? $allergens : null,
+                'note' => $note !== '' ? $note : null,
+            ];
+        }
+
+        $pdo = Database::connection();
+        $pdo->beginTransaction();
+        try {
+            $lock = $pdo->prepare('SELECT id FROM guest_groups WHERE id = :id FOR UPDATE');
+            $lock->execute(['id' => (int) $group['id']]);
+            $exists = $pdo->prepare('SELECT id FROM rsvp_submissions WHERE group_id = :group_id');
+            $exists->execute(['group_id' => (int) $group['id']]);
+            if ($exists->fetchColumn() !== false) {
+                $pdo->rollBack();
+                redirect('/anmeldung');
+            }
+            $submission = $pdo->prepare('INSERT INTO rsvp_submissions (group_id) VALUES (:group_id)');
+            $submission->execute(['group_id' => (int) $group['id']]);
+            $submissionId = (int) $pdo->lastInsertId();
+            $answerStatement = $pdo->prepare(
+                'INSERT INTO rsvp_answers (submission_id, guest_id, attendance, menu_choice, allergens, note)
+                 VALUES (:submission_id, :guest_id, :attendance, :menu_choice, :allergens, :note)'
+            );
+            foreach ($answers as $answer) {
+                $answerStatement->execute(['submission_id' => $submissionId] + $answer);
+            }
+            $pdo->commit();
+        } catch (Throwable $exception) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $exception;
+        }
+        flash('success', 'Eure Antwort wurde sicher gespeichert.');
+        redirect('/anmeldung');
+    }
+
+    if ($path === '/wunschliste' && request_method() === 'GET') {
+        $group = Auth::requireGuest();
+        $statement = Database::connection()->prepare(
+            'SELECT wi.*,
+                (SELECT COUNT(*) FROM wishlist_reservations wr WHERE wr.item_id = wi.id) AS reservation_count,
+                (SELECT wr.id FROM wishlist_reservations wr
+                 WHERE wr.item_id = wi.id AND wr.group_id = :group_id LIMIT 1) AS reservation_id
+             FROM wishlist_items wi
+             WHERE wi.active = 1 ORDER BY wi.sort_order, wi.id'
+        );
+        $statement->execute(['group_id' => (int) $group['id']]);
+        $items = $statement->fetchAll();
+        view('wishlist', ['group' => $group, 'items' => $items, 'bank' => [
+            'iban' => setting('bank_iban', ''),
+            'account_holders' => setting('bank_account_holders', ''),
+            'address' => setting('bank_address', ''),
+            'has_qr' => trim((string) setting('bank_qr_svg', '')) !== '',
+        ]], 'Wunschliste');
+        exit;
+    }
+
+    if ($path === '/wunschliste/reservieren' && request_method() === 'POST') {
+        require_post();
+        $group = Auth::requireGuest();
+        $itemId = filter_var($_POST['item_id'] ?? null, FILTER_VALIDATE_INT);
+        if (!$itemId) {
+            flash('error', 'Der Wunsch ist ungültig.');
+            redirect('/wunschliste');
+        }
+        $pdo = Database::connection();
+        try {
+            $pdo->beginTransaction();
+            $check = $pdo->prepare(
+                'SELECT id, reservation_limit FROM wishlist_items
+                 WHERE id = :id AND active = 1 FOR UPDATE'
+            );
+            $check->execute(['id' => $itemId]);
+            $item = $check->fetch();
+            if (!$item) {
+                $pdo->rollBack();
+                flash('error', 'Dieser Wunsch ist nicht mehr verfügbar.');
+                redirect('/wunschliste');
+            }
+
+            $existing = $pdo->prepare(
+                'SELECT id FROM wishlist_reservations WHERE item_id = :item_id AND group_id = :group_id'
+            );
+            $existing->execute(['item_id' => $itemId, 'group_id' => (int) $group['id']]);
+            if ($existing->fetchColumn() !== false) {
+                $pdo->rollBack();
+                flash('error', 'Ihr habt diesen Wunsch bereits reserviert.');
+                redirect('/wunschliste');
+            }
+
+            $count = $pdo->prepare('SELECT COUNT(*) FROM wishlist_reservations WHERE item_id = :item_id');
+            $count->execute(['item_id' => $itemId]);
+            $reservationCount = (int) $count->fetchColumn();
+            $reservationLimit = $item['reservation_limit'] !== null ? (int) $item['reservation_limit'] : null;
+            if ($reservationLimit !== null && $reservationCount >= $reservationLimit) {
+                $pdo->rollBack();
+                flash('error', 'Dieser Wunsch ist bereits vollständig reserviert.');
+                redirect('/wunschliste');
+            }
+
+            $insert = $pdo->prepare(
+                'INSERT INTO wishlist_reservations (item_id, group_id) VALUES (:item_id, :group_id)'
+            );
+            $insert->execute(['item_id' => $itemId, 'group_id' => (int) $group['id']]);
+            $pdo->commit();
+            flash('success', 'Der Wunsch ist für euch reserviert. Vielen Dank!');
+        } catch (PDOException $exception) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            if ((string) $exception->getCode() === '23000') {
+                flash('error', 'Ihr habt diesen Wunsch bereits reserviert.');
+            } else {
+                throw $exception;
+            }
+        }
+        redirect('/wunschliste');
+    }
+
+    if ($path === '/wunschliste/freigeben' && request_method() === 'POST') {
+        require_post();
+        $group = Auth::requireGuest();
+        $itemId = filter_var($_POST['item_id'] ?? null, FILTER_VALIDATE_INT);
+        $delete = Database::connection()->prepare(
+            'DELETE FROM wishlist_reservations WHERE item_id = :item_id AND group_id = :group_id'
+        );
+        $delete->execute(['item_id' => (int) $itemId, 'group_id' => (int) $group['id']]);
+        flash('success', 'Die Reservation wurde aufgehoben.');
+        redirect('/wunschliste');
+    }
+
+    if ($path === '/pinnwand' && request_method() === 'GET') {
+        $group = Auth::requireGuest();
+        $statement = Database::connection()->prepare('SELECT id FROM wall_messages WHERE group_id = :group_id');
+        $statement->execute(['group_id' => (int) $group['id']]);
+        view('wall', ['alreadySubmitted' => $statement->fetchColumn() !== false], 'Pinnwand');
+        exit;
+    }
+
+    if ($path === '/bank-qr.svg' && request_method() === 'GET') {
+        Auth::requireGuest();
+        $svg = trim((string) setting('bank_qr_svg', ''));
+        if ($svg === '' || !str_starts_with($svg, '<svg')) {
+            http_response_code(404);
+            exit;
+        }
+        header('Content-Type: image/svg+xml; charset=UTF-8');
+        header('Cache-Control: private, max-age=300');
+        echo $svg;
+        exit;
+    }
+
+    if ($path === '/pinnwand' && request_method() === 'POST') {
+        require_post();
+        $group = Auth::requireGuest();
+        $message = trim((string) ($_POST['message'] ?? ''));
+        if (text_length($message) < 3 || text_length($message) > 2000) {
+            flash('error', 'Die Nachricht muss zwischen 3 und 2000 Zeichen lang sein.');
+            redirect('/pinnwand');
+        }
+        try {
+            $insert = Database::connection()->prepare(
+                'INSERT INTO wall_messages (group_id, message) VALUES (:group_id, :message)'
+            );
+            $insert->execute(['group_id' => (int) $group['id'], 'message' => $message]);
+            flash('success', 'Eure Nachricht wurde versiegelt.');
+        } catch (PDOException $exception) {
+            if ((string) $exception->getCode() !== '23000') {
+                throw $exception;
+            }
+        }
+        redirect('/pinnwand');
+    }
+
+    if ($path === '/schnappschuesse' && request_method() === 'GET') {
+        Auth::requireGuest();
+        view('snapshots', ['isReleased' => released('photos_release_at'), 'photos' => setting_json('photos_json')], 'Schnappschüsse');
+        exit;
+    }
+
+    if ($path === '/menu' && request_method() === 'GET') {
+        Auth::requireGuest();
+        view('menu', [
+            'isReleased' => released('menu_release_at'),
+            'menuText' => content_setting('menu_text', ''),
+            'hasPdf' => is_file(APP_ROOT . '/storage/menu/menu.pdf'),
+        ], 'Menü');
+        exit;
+    }
+
+    if ($path === '/menu.pdf' && request_method() === 'GET') {
+        Auth::requireGuest();
+        if (!released('menu_release_at')) {
+            http_response_code(404);
+            view('error', ['heading' => 'Noch nicht verfügbar', 'message' => 'Das Menü wird zum konfigurierten Zeitpunkt enthüllt.'], 'Menü');
+            exit;
+        }
+        streamMenuPdf();
+    }
+
+    if ($path === '/brautpaar' && request_method() === 'GET') {
+        if (Auth::isAdmin()) {
+            redirect('/brautpaar/dashboard');
+        }
+        view('admin_login', [], 'Brautpaar');
+        exit;
+    }
+
+    if ($path === '/brautpaar' && request_method() === 'POST') {
+        require_post();
+        if (!Auth::loginAdmin((string) ($_POST['password'] ?? ''))) {
+            flash('error', 'Die Anmeldung war nicht möglich.');
+            redirect('/brautpaar');
+        }
+        redirect('/brautpaar/dashboard');
+    }
+
+    if ($path === '/brautpaar/dashboard' && request_method() === 'GET') {
+        Auth::requireAdmin();
+        $stats = Database::connection()->query(
+            "SELECT
+                (SELECT COUNT(*) FROM guest_groups WHERE active = 1) AS groups_total,
+                (SELECT COUNT(*) FROM rsvp_submissions) AS groups_replied,
+                (SELECT COUNT(*) FROM rsvp_answers WHERE attendance = 'yes') AS guests_yes,
+                (SELECT COUNT(*) FROM rsvp_answers WHERE attendance = 'no') AS guests_no,
+                (SELECT COUNT(*) FROM rsvp_answers WHERE menu_choice = 'vegetarian') AS vegetarian,
+                (SELECT COUNT(*) FROM rsvp_answers WHERE menu_choice = 'meat') AS meat"
+        )->fetch();
+        view('admin_dashboard', [
+            'stats' => $stats,
+            'generatedAt' => now_in_event_timezone()->format('d.m.Y, H:i'),
+            'wallReleased' => released('wall_release_at'),
+        ], 'Dashboard');
+        exit;
+    }
+
+    if ($path === '/brautpaar/anmeldungen' && request_method() === 'GET') {
+        Auth::requireAdmin();
+        $rows = fetchRsvpRows();
+        $pending = Database::connection()->query(
+            'SELECT gg.display_name FROM guest_groups gg
+             LEFT JOIN rsvp_submissions rs ON rs.group_id = gg.id
+             WHERE gg.active = 1 AND rs.id IS NULL ORDER BY gg.display_name'
+        )->fetchAll();
+        view('admin_rsvps', ['rows' => $rows, 'pendingGroups' => $pending], 'Anmeldungen');
+        exit;
+    }
+
+    if ($path === '/brautpaar/anmeldungen.csv' && request_method() === 'GET') {
+        Auth::requireAdmin();
+        sendCsv('anmeldungen-hochzeit.csv', ['Haushalt', 'Person', 'Teilnahme', 'Menü', 'Allergene', 'Bemerkung', 'Eingang'], array_map(
+            static fn(array $row): array => [
+                $row['group_name'], $row['guest_name'], $row['attendance'] === 'yes' ? 'Ja' : 'Nein',
+                $row['menu_choice'] === 'meat' ? 'Fleisch' : ($row['menu_choice'] === 'vegetarian' ? 'Vegetarisch' : ''),
+                $row['allergens'] ?? '', $row['note'] ?? '', $row['submitted_at'],
+            ],
+            fetchRsvpRows()
+        ));
+    }
+
+    if ($path === '/brautpaar/wunschliste' && request_method() === 'GET') {
+        Auth::requireAdmin();
+        $items = Database::connection()->query(
+            'SELECT wi.*,
+                (SELECT COUNT(*) FROM wishlist_reservations wr WHERE wr.item_id = wi.id) AS reservation_count
+             FROM wishlist_items wi
+             ORDER BY wi.sort_order, wi.id'
+        )->fetchAll();
+        $reservationRows = Database::connection()->query(
+            'SELECT wr.item_id, wr.reserved_at, gg.display_name
+             FROM wishlist_reservations wr
+             JOIN guest_groups gg ON gg.id = wr.group_id
+             ORDER BY wr.reserved_at, wr.id'
+        )->fetchAll();
+        $reservationsByItem = [];
+        foreach ($reservationRows as $reservation) {
+            $reservationsByItem[(int) $reservation['item_id']][] = $reservation;
+        }
+        foreach ($items as &$item) {
+            $item['reservations'] = $reservationsByItem[(int) $item['id']] ?? [];
+        }
+        unset($item);
+        view('admin_wishlist', ['items' => $items], 'Wunschliste verwalten');
+        exit;
+    }
+
+    if ($path === '/brautpaar/wunschliste/neu' && request_method() === 'POST') {
+        require_post();
+        Auth::requireAdmin();
+        $title = trim((string) ($_POST['title'] ?? ''));
+        $description = trim((string) ($_POST['description'] ?? ''));
+        $limitInput = trim((string) ($_POST['reservation_limit'] ?? ''));
+        $reservationLimit = $limitInput === '' ? null : filter_var($limitInput, FILTER_VALIDATE_INT, [
+            'options' => ['min_range' => 1, 'max_range' => 65535],
+        ]);
+        if ($title === '' || text_length($title) > 190 || text_length($description) > 2000
+            || ($limitInput !== '' && $reservationLimit === false)) {
+            flash('error', 'Bitte Titel und Beschreibung prüfen.');
+            redirect('/brautpaar/wunschliste');
+        }
+        $insert = Database::connection()->prepare(
+            'INSERT INTO wishlist_items (title, description, reservation_limit)
+             VALUES (:title, :description, :reservation_limit)'
+        );
+        $insert->execute([
+            'title' => $title,
+            'description' => $description !== '' ? $description : null,
+            'reservation_limit' => $reservationLimit === false ? null : $reservationLimit,
+        ]);
+        flash('success', 'Der Wunsch wurde hinzugefügt.');
+        redirect('/brautpaar/wunschliste');
+    }
+
+    if ($path === '/brautpaar/wunschliste/anzahl' && request_method() === 'POST') {
+        require_post();
+        Auth::requireAdmin();
+        $itemId = filter_var($_POST['item_id'] ?? null, FILTER_VALIDATE_INT);
+        $limitInput = trim((string) ($_POST['reservation_limit'] ?? ''));
+        $reservationLimit = $limitInput === '' ? null : filter_var($limitInput, FILTER_VALIDATE_INT, [
+            'options' => ['min_range' => 1, 'max_range' => 65535],
+        ]);
+        if (!$itemId || ($limitInput !== '' && $reservationLimit === false)) {
+            flash('error', 'Bitte eine gültige Anzahl ab 1 eingeben oder das Feld leer lassen.');
+            redirect('/brautpaar/wunschliste');
+        }
+        $update = Database::connection()->prepare(
+            'UPDATE wishlist_items SET reservation_limit = :reservation_limit WHERE id = :id'
+        );
+        $update->execute([
+            'reservation_limit' => $reservationLimit === false ? null : $reservationLimit,
+            'id' => $itemId,
+        ]);
+        flash('success', $reservationLimit === null
+            ? 'Die Anzahl Reservationen ist nun unbegrenzt.'
+            : 'Die maximale Anzahl Reservationen wurde gespeichert.');
+        redirect('/brautpaar/wunschliste');
+    }
+
+    if ($path === '/brautpaar/wunschliste/status' && request_method() === 'POST') {
+        require_post();
+        Auth::requireAdmin();
+        $itemId = filter_var($_POST['item_id'] ?? null, FILTER_VALIDATE_INT);
+        $active = ($_POST['active'] ?? '') === '1' ? 1 : 0;
+        $update = Database::connection()->prepare('UPDATE wishlist_items SET active = :active WHERE id = :id');
+        $update->execute(['active' => $active, 'id' => (int) $itemId]);
+        flash('success', $active ? 'Der Wunsch ist wieder sichtbar.' : 'Der Wunsch wurde ausgeblendet.');
+        redirect('/brautpaar/wunschliste');
+    }
+
+    if ($path === '/brautpaar/pinnwand' && request_method() === 'GET') {
+        Auth::requireAdmin();
+        if (!released('wall_release_at')) {
+            $count = (int) Database::connection()->query('SELECT COUNT(*) FROM wall_messages')->fetchColumn();
+            view('admin_wall_locked', ['messageCount' => $count], 'Pinnwand');
+            exit;
+        }
+        view('admin_wall', ['messages' => fetchWallMessages(true)], 'Pinnwand');
+        exit;
+    }
+
+    if ($path === '/brautpaar/pinnwand/vollbild' && request_method() === 'GET') {
+        Auth::requireAdmin();
+        if (!released('wall_release_at')) {
+            redirect('/brautpaar/pinnwand');
+        }
+        view('admin_wall_fullscreen', ['messages' => fetchWallMessages(false)], 'Pinnwand Vollbild');
+        exit;
+    }
+
+    if ($path === '/brautpaar/pinnwand/status' && request_method() === 'POST') {
+        require_post();
+        Auth::requireAdmin();
+        if (!released('wall_release_at')) {
+            redirect('/brautpaar/pinnwand');
+        }
+        $messageId = filter_var($_POST['message_id'] ?? null, FILTER_VALIDATE_INT);
+        $hidden = ($_POST['hidden'] ?? '') === '1' ? 1 : 0;
+        $update = Database::connection()->prepare('UPDATE wall_messages SET hidden = :hidden WHERE id = :id');
+        $update->execute(['hidden' => $hidden, 'id' => (int) $messageId]);
+        redirect('/brautpaar/pinnwand');
+    }
+
+    if ($path === '/brautpaar/pinnwand.csv' && request_method() === 'GET') {
+        Auth::requireAdmin();
+        if (!released('wall_release_at')) {
+            http_response_code(404);
+            exit;
+        }
+        sendCsv('pinnwand-hochzeit.csv', ['Haushalt', 'Nachricht', 'Eingang'], array_map(
+            static fn(array $message): array => [$message['display_name'], $message['message'], $message['created_at']],
+            fetchWallMessages(true)
+        ));
+    }
+
+    if ($path === '/brautpaar/menu' && request_method() === 'GET') {
+        Auth::requireAdmin();
+        view('admin_menu', [
+            'menuText' => content_setting('menu_text', ''),
+            'hasPdf' => is_file(APP_ROOT . '/storage/menu/menu.pdf'),
+        ], 'Menü verwalten');
+        exit;
+    }
+
+    if ($path === '/brautpaar/menu/text' && request_method() === 'POST') {
+        require_post();
+        Auth::requireAdmin();
+        $menuText = trim((string) ($_POST['menu_text'] ?? ''));
+        if (text_length($menuText) > 10000) {
+            flash('error', 'Der Menütext ist zu lang.');
+            redirect('/brautpaar/menu');
+        }
+        set_content_setting('menu_text', $menuText);
+        flash('success', 'Das HTML-Menü wurde gespeichert.');
+        redirect('/brautpaar/menu');
+    }
+
+    if ($path === '/brautpaar/menu/pdf' && request_method() === 'POST') {
+        require_post();
+        Auth::requireAdmin();
+        $file = $_FILES['menu_pdf'] ?? null;
+        if (!is_array($file) || ($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || ($file['size'] ?? 0) > 10 * 1024 * 1024) {
+            flash('error', 'Das PDF konnte nicht hochgeladen werden oder ist grösser als 10 MB.');
+            redirect('/brautpaar/menu');
+        }
+        $tmpName = (string) $file['tmp_name'];
+        $handle = fopen($tmpName, 'rb');
+        $signature = $handle ? fread($handle, 5) : false;
+        if ($handle) {
+            fclose($handle);
+        }
+        if ($signature !== '%PDF-') {
+            flash('error', 'Die Datei ist kein gültiges PDF.');
+            redirect('/brautpaar/menu');
+        }
+        $target = APP_ROOT . '/storage/menu/menu.pdf';
+        if (!is_dir(dirname($target)) || !is_writable(dirname($target)) || !move_uploaded_file($tmpName, $target)) {
+            throw new RuntimeException('Das PDF konnte auf dem Server nicht gespeichert werden.');
+        }
+        flash('success', 'Das Menü-PDF wurde gespeichert.');
+        redirect('/brautpaar/menu');
+    }
+
+    if ($path === '/brautpaar/menu.pdf' && request_method() === 'GET') {
+        Auth::requireAdmin();
+        streamMenuPdf();
+    }
+
+    http_response_code(404);
+    view('error', ['heading' => 'Seite nicht gefunden', 'message' => 'Diese Seite gibt es leider nicht.'], 'Nicht gefunden');
+} catch (Throwable $exception) {
+    error_log('[wedding-app] ' . $exception::class . ': ' . $exception->getMessage());
+    $status = http_response_code();
+    if ($status < 400) {
+        $status = 500;
+        http_response_code(500);
+    }
+    if (defined('APP_ROOT') && function_exists('view')) {
+        view('error', [
+            'heading' => $status === 419 ? 'Sitzung abgelaufen' : 'Das hat nicht geklappt',
+            'message' => $status === 419 ? 'Bitte ladet die Seite neu und versucht es nochmals.' : 'Bitte versucht es später nochmals.',
+        ], 'Fehler');
+    } else {
+        echo '<!doctype html><html lang="de"><meta charset="utf-8"><title>Wartung</title><p>Die Hochzeitswebsite ist vorübergehend nicht verfügbar.</p></html>';
+    }
+}
+
+function fetchRsvpRows(): array
+{
+    return Database::connection()->query(
+        'SELECT gg.display_name AS group_name, g.display_name AS guest_name,
+                ra.attendance, ra.menu_choice, ra.allergens, ra.note,
+                DATE_FORMAT(rs.submitted_at, "%d.%m.%Y %H:%i") AS submitted_at
+         FROM rsvp_answers ra
+         JOIN rsvp_submissions rs ON rs.id = ra.submission_id
+         JOIN guests g ON g.id = ra.guest_id
+         JOIN guest_groups gg ON gg.id = g.group_id
+         ORDER BY rs.submitted_at, gg.display_name, g.sort_order'
+    )->fetchAll();
+}
+
+function fetchWallMessages(bool $includeHidden): array
+{
+    $sql = 'SELECT wm.id, wm.message, wm.hidden, DATE_FORMAT(wm.created_at, "%d.%m.%Y %H:%i") AS created_at,
+                   gg.display_name
+            FROM wall_messages wm JOIN guest_groups gg ON gg.id = wm.group_id';
+    if (!$includeHidden) {
+        $sql .= ' WHERE wm.hidden = 0';
+    }
+    $sql .= ' ORDER BY wm.created_at, wm.id';
+    return Database::connection()->query($sql)->fetchAll();
+}
+
+function sendCsv(string $filename, array $headers, array $rows): never
+{
+    header('Content-Type: text/csv; charset=UTF-8');
+    header('Content-Disposition: attachment; filename="' . $filename . '"');
+    header('Cache-Control: no-store, private');
+    echo "\xEF\xBB\xBF";
+    $output = fopen('php://output', 'wb');
+    fputcsv($output, $headers, ';');
+    foreach ($rows as $row) {
+        fputcsv($output, $row, ';');
+    }
+    fclose($output);
+    exit;
+}
+
+function streamMenuPdf(): never
+{
+    $path = APP_ROOT . '/storage/menu/menu.pdf';
+    if (!is_file($path)) {
+        http_response_code(404);
+        view('error', ['heading' => 'PDF noch nicht verfügbar', 'message' => 'Das Menü-PDF wurde noch nicht hinterlegt.'], 'Menü');
+        exit;
+    }
+    header('Content-Type: application/pdf');
+    header('Content-Disposition: inline; filename="hochzeitsmenu.pdf"');
+    header('Content-Length: ' . filesize($path));
+    header('Cache-Control: private, no-store');
+    readfile($path);
+    exit;
+}

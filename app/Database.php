@@ -1,0 +1,123 @@
+<?php
+
+declare(strict_types=1);
+
+final class Database
+{
+    private static ?PDO $connection = null;
+
+    public static function connection(): PDO
+    {
+        if (self::$connection instanceof PDO) {
+            return self::$connection;
+        }
+
+        $driver = Env::get('DB_CONNECTION', 'mysql');
+        if ($driver !== 'mysql' && $driver !== 'mariadb') {
+            throw new RuntimeException('Nur MySQL/MariaDB wird unterstützt.');
+        }
+
+        $dsn = sprintf(
+            'mysql:host=%s;port=%s;dbname=%s;charset=utf8mb4',
+            Env::require('DB_HOST'),
+            Env::get('DB_PORT', '3306'),
+            Env::require('DB_DATABASE')
+        );
+
+        self::$connection = new PDO($dsn, Env::require('DB_USERNAME'), Env::require('DB_PASSWORD'), [
+            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+            PDO::ATTR_EMULATE_PREPARES => false,
+            PDO::ATTR_STRINGIFY_FETCHES => false,
+        ]);
+
+        return self::$connection;
+    }
+
+    public static function migrate(string $schemaPath): void
+    {
+        $schema = file_get_contents($schemaPath);
+        if ($schema === false) {
+            throw new RuntimeException('Das Datenbankschema fehlt.');
+        }
+
+        $version = hash('sha256', $schema);
+        self::connection()->exec(
+            'CREATE TABLE IF NOT EXISTS schema_migrations (
+                version CHAR(64) PRIMARY KEY,
+                applied_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
+        );
+        $check = self::connection()->prepare('SELECT version FROM schema_migrations WHERE version = :version');
+        $check->execute(['version' => $version]);
+        if ($check->fetchColumn() !== false) {
+            self::migrateWishlistCapacity();
+            return;
+        }
+
+        $statements = preg_split('/;\s*(?:\r?\n|$)/', $schema) ?: [];
+        foreach ($statements as $statement) {
+            $statement = trim($statement);
+            if ($statement !== '') {
+                self::connection()->exec($statement);
+            }
+        }
+        self::migrateWishlistCapacity();
+        $insert = self::connection()->prepare('INSERT IGNORE INTO schema_migrations (version) VALUES (:version)');
+        $insert->execute(['version' => $version]);
+    }
+
+    private static function migrateWishlistCapacity(): void
+    {
+        $pdo = self::connection();
+        $migrationVersion = hash('sha256', 'wishlist-capacity-v1');
+        $migrationCheck = $pdo->prepare('SELECT version FROM schema_migrations WHERE version = :version');
+        $migrationCheck->execute(['version' => $migrationVersion]);
+        if ($migrationCheck->fetchColumn() !== false) {
+            return;
+        }
+
+        $column = $pdo->query(
+            "SELECT COUNT(*) FROM information_schema.COLUMNS
+             WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'wishlist_items'
+             AND COLUMN_NAME = 'reservation_limit'"
+        );
+        if ((int) $column->fetchColumn() === 0) {
+            $pdo->exec(
+                'ALTER TABLE wishlist_items
+                 ADD COLUMN reservation_limit SMALLINT UNSIGNED NULL AFTER description'
+            );
+        }
+
+        $indexes = $pdo->query(
+            "SELECT INDEX_NAME, GROUP_CONCAT(COLUMN_NAME ORDER BY SEQ_IN_INDEX) AS columns_list
+             FROM information_schema.STATISTICS
+             WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'wishlist_reservations' AND NON_UNIQUE = 0
+             GROUP BY INDEX_NAME"
+        )->fetchAll();
+        $hasCompositeIndex = false;
+        $singleItemIndexes = [];
+        foreach ($indexes as $index) {
+            if ($index['columns_list'] === 'item_id,group_id') {
+                $hasCompositeIndex = true;
+                continue;
+            }
+            if ($index['columns_list'] === 'item_id') {
+                $singleItemIndexes[] = (string) $index['INDEX_NAME'];
+            }
+        }
+        if (!$hasCompositeIndex) {
+            $pdo->exec(
+                'ALTER TABLE wishlist_reservations
+                 ADD UNIQUE KEY wishlist_item_group_unique (item_id, group_id)'
+            );
+        }
+        foreach ($singleItemIndexes as $singleItemIndex) {
+            $indexName = str_replace('`', '``', $singleItemIndex);
+            $pdo->exec(sprintf('ALTER TABLE wishlist_reservations DROP INDEX `%s`', $indexName));
+        }
+        $insert = $pdo->prepare('INSERT IGNORE INTO schema_migrations (version) VALUES (:version)');
+        $insert->execute(['version' => $migrationVersion]);
+    }
+
+}

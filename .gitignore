@@ -1,0 +1,6 @@
+/.env
+/node_modules/
+/storage/menu/*.pdf
+/storage/logs/
+/.deploy/
+*.local
