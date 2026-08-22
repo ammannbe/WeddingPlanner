@@ -1,0 +1,51 @@
+# AGENTS.md
+
+Guidance for coding agents working in this repository.
+
+## Project
+
+Private wedding website in plain PHP (no framework, no Composer dependencies).
+DocumentRoot is `web/`; app code lives in `app/`, HTML templates in `templates/`,
+routing in `web/index.php`. Database schema is applied idempotently on first
+HTTP request via `Database::migrate()` — there is no separate migration step.
+
+## Setup & commands
+
+- Local dev: DDEV (`ddev start`, `ddev launch`). Config in `.ddev/`.
+- Install: `cp .env.example .env && npm ci`
+- Tests: `npm test` (runs `tests/check-project.mjs`, a Node script that checks
+  PHP syntax, required routes/guards, schema invariants, and scans the repo
+  for secrets or personal/event-specific data). Run this after any change.
+- Generate a password hash for `COUPLE_PASSWORD_HASH`:
+  `php -r "echo password_hash('yourpassword', PASSWORD_DEFAULT), PHP_EOL;"`
+  (or `ddev exec php -r "..."` if PHP isn't installed on the host).
+
+## Privacy constraints (important, enforced by tests)
+
+Never commit: guest lists, names of the couple, event dates/locations,
+addresses, payment data, private links, or individual contact details. All
+such values belong only in the `content_settings` DB table or the
+`guest_groups`/`guests` tables — never in code, fixtures, or docs. `tests/check-project.mjs`
+fails the build if it finds these patterns, so treat its assertions as
+requirements, not suggestions.
+
+Also never commit: `.env`, uploaded menu PDFs (`storage/menu/*.pdf`), logs,
+or `.ddev/config.local.yaml` (holds production SSH access for `ddev pull`).
+
+## Code conventions
+
+- PHP 8.2+, `declare(strict_types=1)` in every file, no framework/Composer deps.
+- Auth/session/CSRF/rate-limiting logic lives in `app/Auth.php`, `app/Csrf.php`,
+  `app/Security.php` — reuse these rather than adding new ad-hoc checks.
+- New routes are added to `web/index.php`; guest-only routes must call
+  `Auth::requireGuest()`, admin-only routes must call `Auth::requireAdmin()`,
+  and state-changing POST routes must call `Csrf::verify()`.
+- Keep German user-facing strings consistent with the existing tone in `templates/`.
+
+## Deployment
+
+`.forgejo/workflows/deploy.yml` runs tests, then `git pull --ff-only` on the
+production server over SSH — there is no build step or artifact upload.
+`.ddev/providers/production.yaml` pulls the production DB and `storage/menu/`
+files for local use via `ddev pull production` (requires `ddev auth ssh` and
+`.ddev/config.local.yaml`, see `.ddev/config.local.yaml.example`).
