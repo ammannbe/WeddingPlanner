@@ -12,7 +12,7 @@ try {
     $suffix = bin2hex(random_bytes(8));
 
     $statement = $pdo->prepare(
-        'INSERT INTO guest_groups (display_name, normalized_login, adult_count) VALUES (:name, :login, 1)'
+        'INSERT INTO guest_groups (display_name, normalized_login) VALUES (:name, :login)'
     );
     $statement->execute(['name' => 'Integration Test', 'login' => 'integration-' . $suffix]);
     $groupId = (int) $pdo->lastInsertId();

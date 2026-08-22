@@ -16,7 +16,9 @@ HTTP request via `Database::migrate()` — there is no separate migration step.
 - Tests: `npm test` (runs `tests/check-project.mjs`, a Node script that checks
   PHP syntax, required routes/guards, schema invariants, and scans the repo
   for secrets or personal/event-specific data). Run this after any change.
-- Generate a password hash for `COUPLE_PASSWORD_HASH`:
+- The couple's password lives in the DB (`content_settings.admin_password_hash`),
+  not in `.env`. It is changed via the form on `/brautpaar/dashboard`. To seed a
+  fresh install, insert a hash generated with
   `php -r "echo password_hash('yourpassword', PASSWORD_DEFAULT), PHP_EOL;"`
   (or `ddev exec php -r "..."` if PHP isn't installed on the host).
 
@@ -40,6 +42,9 @@ or `.ddev/config.local.yaml` (holds production SSH access for `ddev pull`).
 - New routes are added to `web/index.php`; guest-only routes must call
   `Auth::requireGuest()`, admin-only routes must call `Auth::requireAdmin()`,
   and state-changing POST routes must call `Csrf::verify()`.
+- Editable content settings are declared once in `app/Settings.php`; that
+  registry drives both the form in `templates/admin_settings.php` and the
+  validation, so add new keys there rather than in the template.
 - Keep German user-facing strings consistent with the existing tone in `templates/`.
 
 ## Deployment

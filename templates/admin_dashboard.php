@@ -18,9 +18,18 @@
     <a class="feature-card" href="/brautpaar/wunschliste"><h2>Wunschliste</h2><p>Wünsche verwalten und Reservationen prüfen</p></a>
     <a class="feature-card" href="/brautpaar/pinnwand"><h2>Pinnwand</h2><p><?= $wallReleased ? 'Beiträge lesen und präsentieren' : (setting_datetime('wall_release_at') !== null ? 'Freigabe am ' . h(format_event_date(setting_datetime('wall_release_at'), true)) : 'Noch nicht freigegeben') ?></p></a>
     <a class="feature-card" href="/brautpaar/menu"><h2>Menü</h2><p>HTML-Text und PDF vorbereiten</p></a>
+    <a class="feature-card" href="/brautpaar/gaeste"><h2>Gäste</h2><p>Haushalte und Personen verwalten</p></a>
+    <a class="feature-card" href="/brautpaar/einstellungen"><h2>Einstellungen</h2><p>Namen, Termine, Orte und Bankverbindung</p></a>
 </section>
 
 <section class="notice-card">
-    <h2>Datenschutz</h2>
-    <?php if (setting_datetime('privacy_delete_at') !== null): ?><p>RSVP-, Allergen-, Geschenk- und Pinnwanddaten werden am <?= h(format_event_date(setting_datetime('privacy_delete_at'), true)) ?> automatisch gelöscht.</p><?php endif; ?>
+    <h2>Passwort ändern</h2>
+    <form class="inline-admin-form" action="/brautpaar/passwort" method="post">
+        <input type="hidden" name="_csrf" value="<?= h(Csrf::token()) ?>">
+        <label>Aktuelles Passwort<input type="password" name="current_password" required autocomplete="current-password"></label>
+        <label>Neues Passwort <span class="optional">(mindestens <?= (int) Auth::MIN_PASSWORD_LENGTH ?> Zeichen)</span><input type="password" name="new_password" minlength="<?= (int) Auth::MIN_PASSWORD_LENGTH ?>" required autocomplete="new-password"></label>
+        <label>Neues Passwort wiederholen<input type="password" name="new_password_repeat" minlength="<?= (int) Auth::MIN_PASSWORD_LENGTH ?>" required autocomplete="new-password"></label>
+        <button class="button button-primary" type="submit">Passwort speichern</button>
+    </form>
 </section>
+

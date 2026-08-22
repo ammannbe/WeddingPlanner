@@ -334,7 +334,7 @@ try {
         if (Auth::isAdmin()) {
             redirect('/brautpaar/dashboard');
         }
-        view('admin_login', [], 'Brautpaar');
+        view('admin_login', ['passwordConfigured' => Auth::adminPasswordHash() !== ''], 'Brautpaar');
         exit;
     }
 
@@ -366,6 +366,76 @@ try {
         exit;
     }
 
+    if ($path === '/brautpaar/passwort' && request_method() === 'POST') {
+        require_post();
+        Auth::requireAdmin();
+        $current = (string) ($_POST['current_password'] ?? '');
+        $new = (string) ($_POST['new_password'] ?? '');
+        $repeat = (string) ($_POST['new_password_repeat'] ?? '');
+
+        if (!password_verify($current, Auth::adminPasswordHash())) {
+            Security::recordFailure('admin');
+            flash('error', 'Das aktuelle Passwort stimmt nicht.');
+            redirect('/brautpaar/dashboard');
+        }
+        if (text_length($new) < Auth::MIN_PASSWORD_LENGTH) {
+            flash('error', 'Das neue Passwort muss mindestens ' . Auth::MIN_PASSWORD_LENGTH . ' Zeichen lang sein.');
+            redirect('/brautpaar/dashboard');
+        }
+        if ($new !== $repeat) {
+            flash('error', 'Die beiden neuen Passwörter stimmen nicht überein.');
+            redirect('/brautpaar/dashboard');
+        }
+
+        Auth::setAdminPassword($new);
+        Security::clearFailures('admin');
+        session_regenerate_id(true);
+        flash('success', 'Das Passwort wurde geändert.');
+        redirect('/brautpaar/dashboard');
+    }
+
+    if ($path === '/brautpaar/einstellungen' && request_method() === 'GET') {
+        Auth::requireAdmin();
+        view('admin_settings', [
+            'locations' => array_values(setting_json('locations_json')),
+            'photos' => setting_json('photos_json'),
+            'hasQr' => trim((string) setting('bank_qr_svg', '')) !== '',
+        ], 'Einstellungen');
+        exit;
+    }
+
+    if ($path === '/brautpaar/einstellungen' && request_method() === 'POST') {
+        require_post();
+        Auth::requireAdmin();
+        $result = Settings::validate($_POST);
+        if ($result['errors'] !== []) {
+            flash('error', implode(' ', array_unique($result['errors'])));
+            redirect('/brautpaar/einstellungen');
+        }
+
+        $values = $result['values'];
+        $file = $_FILES['bank_qr_svg'] ?? null;
+        if (is_array($file) && ($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK) {
+            if (($file['size'] ?? 0) > 200 * 1024) {
+                flash('error', 'Die QR-Grafik darf höchstens 200 KB gross sein.');
+                redirect('/brautpaar/einstellungen');
+            }
+            $svg = Settings::sanitizeQrSvg((string) file_get_contents((string) $file['tmp_name']));
+            if ($svg === null) {
+                flash('error', 'Die Datei ist keine zulässige SVG-Grafik.');
+                redirect('/brautpaar/einstellungen');
+            }
+            $values['bank_qr_svg'] = $svg;
+        } elseif (($_POST['remove_bank_qr'] ?? '') === '1') {
+            $values['bank_qr_svg'] = '';
+        }
+
+        set_content_settings($values);
+        date_default_timezone_set(event_timezone()->getName());
+        flash('success', 'Die Einstellungen wurden gespeichert.');
+        redirect('/brautpaar/einstellungen');
+    }
+
     if ($path === '/brautpaar/anmeldungen' && request_method() === 'GET') {
         Auth::requireAdmin();
         $rows = fetchRsvpRows();
@@ -388,6 +458,235 @@ try {
             ],
             fetchRsvpRows()
         ));
+    }
+
+    if ($path === '/brautpaar/gaeste' && request_method() === 'GET') {
+        Auth::requireAdmin();
+        $groups = Database::connection()->query(
+            'SELECT gg.id, gg.display_name, gg.normalized_login, gg.active,
+                    (SELECT COUNT(*) FROM guests g WHERE g.group_id = gg.id AND g.is_child = 0) AS adult_count,
+                    (SELECT COUNT(*) FROM guests g WHERE g.group_id = gg.id AND g.is_child = 1) AS child_count,
+                    (SELECT COUNT(*) FROM rsvp_submissions rs WHERE rs.group_id = gg.id) AS has_rsvp,
+                    (SELECT GROUP_CONCAT(g.display_name ORDER BY g.sort_order SEPARATOR ", ")
+                     FROM guests g WHERE g.group_id = gg.id) AS member_names
+             FROM guest_groups gg ORDER BY gg.display_name'
+        )->fetchAll();
+        $totals = Database::connection()->query(
+            'SELECT SUM(is_child = 0) AS adults, SUM(is_child = 1) AS children FROM guests'
+        )->fetch();
+        view('admin_guests', [
+            'groups' => $groups,
+            'adultTotal' => (int) ($totals['adults'] ?? 0),
+            'childTotal' => (int) ($totals['children'] ?? 0),
+        ], 'Gäste');
+        exit;
+    }
+
+    if (preg_match('#^/brautpaar/gaeste/(\d+)$#', $path, $matches) === 1 && request_method() === 'GET') {
+        Auth::requireAdmin();
+        $group = fetchGuestGroup((int) $matches[1]);
+        if ($group === null) {
+            flash('error', 'Dieser Haushalt existiert nicht mehr.');
+            redirect('/brautpaar/gaeste');
+        }
+        $members = Database::connection()->prepare(
+            'SELECT id, display_name, is_child, sort_order FROM guests WHERE group_id = :group_id ORDER BY sort_order, id'
+        );
+        $members->execute(['group_id' => (int) $group['id']]);
+        $rsvp = Database::connection()->prepare('SELECT id FROM rsvp_submissions WHERE group_id = :group_id');
+        $rsvp->execute(['group_id' => (int) $group['id']]);
+        view('admin_guest_detail', [
+            'group' => $group,
+            'members' => $members->fetchAll(),
+            'hasRsvp' => $rsvp->fetchColumn() !== false,
+        ], 'Haushalt');
+        exit;
+    }
+
+    if ($path === '/brautpaar/gaeste/neu' && request_method() === 'POST') {
+        require_post();
+        Auth::requireAdmin();
+        $displayName = trim((string) ($_POST['display_name'] ?? ''));
+        if ($displayName === '' || text_length($displayName) > 190) {
+            flash('error', 'Bitte eine Bezeichnung mit höchstens 190 Zeichen angeben.');
+            redirect('/brautpaar/gaeste');
+        }
+
+        $people = collectGuestPeople($_POST['guests'] ?? []);
+        if ($people === null) {
+            flash('error', 'Ein Personenname ist zu lang (maximal 190 Zeichen).');
+            redirect('/brautpaar/gaeste');
+        }
+        if ($people === []) {
+            flash('error', 'Bitte mindestens eine Person erfassen.');
+            redirect('/brautpaar/gaeste');
+        }
+
+        $pdo = Database::connection();
+        try {
+            $pdo->beginTransaction();
+            $insertGroup = $pdo->prepare(
+                'INSERT INTO guest_groups (display_name, normalized_login) VALUES (:display_name, :normalized_login)'
+            );
+            $insertGroup->execute([
+                'display_name' => $displayName,
+                'normalized_login' => Security::normalizeLogin($displayName),
+            ]);
+            $groupId = (int) $pdo->lastInsertId();
+            $insertGuest = $pdo->prepare(
+                'INSERT INTO guests (group_id, display_name, is_child, sort_order)
+                 VALUES (:group_id, :display_name, :is_child, :sort_order)'
+            );
+            foreach ($people as $index => $person) {
+                $insertGuest->execute([
+                    'group_id' => $groupId,
+                    'display_name' => $person['display_name'],
+                    'is_child' => $person['is_child'],
+                    'sort_order' => $index + 1,
+                ]);
+            }
+            $pdo->commit();
+            flash('success', 'Der Haushalt wurde angelegt.');
+            redirect('/brautpaar/gaeste/' . $groupId);
+        } catch (PDOException $exception) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            if ((string) $exception->getCode() !== '23000') {
+                throw $exception;
+            }
+            flash('error', 'Diese Bezeichnung wird bereits verwendet. Bitte eine eindeutige Bezeichnung wählen.');
+            redirect('/brautpaar/gaeste');
+        }
+    }
+
+    if ($path === '/brautpaar/gaeste/aendern' && request_method() === 'POST') {
+        require_post();
+        Auth::requireAdmin();
+        $groupId = (int) filter_var($_POST['group_id'] ?? 0, FILTER_VALIDATE_INT);
+        $displayName = trim((string) ($_POST['display_name'] ?? ''));
+        if ($groupId <= 0 || $displayName === '' || text_length($displayName) > 190) {
+            flash('error', 'Bitte eine gültige Bezeichnung angeben.');
+            redirect('/brautpaar/gaeste');
+        }
+
+        $pdo = Database::connection();
+        try {
+            $pdo->beginTransaction();
+            $update = $pdo->prepare(
+                'UPDATE guest_groups SET display_name = :display_name, normalized_login = :normalized_login WHERE id = :id'
+            );
+            $update->execute([
+                'display_name' => $displayName,
+                'normalized_login' => Security::normalizeLogin($displayName),
+                'id' => $groupId,
+            ]);
+            $existing = $pdo->prepare('SELECT id FROM guests WHERE group_id = :group_id FOR UPDATE');
+            $existing->execute(['group_id' => $groupId]);
+            $existingIds = array_map('intval', $existing->fetchAll(PDO::FETCH_COLUMN));
+
+            $keptIds = [];
+            $rename = $pdo->prepare(
+                'UPDATE guests SET display_name = :display_name, is_child = :is_child
+                 WHERE id = :id AND group_id = :group_id'
+            );
+            foreach ((array) ($_POST['members'] ?? []) as $memberId => $member) {
+                $memberId = (int) $memberId;
+                if (!in_array($memberId, $existingIds, true) || !is_array($member)) {
+                    continue;
+                }
+                $name = trim((string) ($member['display_name'] ?? ''));
+                if ($name === '' || text_length($name) > 190) {
+                    $pdo->rollBack();
+                    flash('error', 'Personennamen dürfen nicht leer und höchstens 190 Zeichen lang sein.');
+                    redirect('/brautpaar/gaeste/' . $groupId);
+                }
+                $rename->execute([
+                    'display_name' => $name,
+                    'is_child' => ($member['is_child'] ?? '') === '1' ? 1 : 0,
+                    'id' => $memberId,
+                    'group_id' => $groupId,
+                ]);
+                $keptIds[] = $memberId;
+            }
+
+            $newPeople = collectGuestPeople($_POST['new_members'] ?? []);
+            if ($newPeople === null) {
+                $pdo->rollBack();
+                flash('error', 'Ein Personenname ist zu lang (maximal 190 Zeichen).');
+                redirect('/brautpaar/gaeste/' . $groupId);
+            }
+
+            if ($keptIds === [] && $newPeople === []) {
+                $pdo->rollBack();
+                flash('error', 'Ein Haushalt braucht mindestens eine Person.');
+                redirect('/brautpaar/gaeste/' . $groupId);
+            }
+
+            $removedIds = array_diff($existingIds, $keptIds);
+            if ($removedIds !== []) {
+                $placeholders = implode(',', array_fill(0, count($removedIds), '?'));
+                $remove = $pdo->prepare("DELETE FROM guests WHERE group_id = ? AND id IN ($placeholders)");
+                $remove->execute(array_merge([$groupId], array_values($removedIds)));
+            }
+
+            if ($newPeople !== []) {
+                $next = $pdo->prepare('SELECT COALESCE(MAX(sort_order), 0) FROM guests WHERE group_id = :group_id');
+                $next->execute(['group_id' => $groupId]);
+                $sortOrder = (int) $next->fetchColumn();
+                $addGuest = $pdo->prepare(
+                    'INSERT INTO guests (group_id, display_name, is_child, sort_order)
+                     VALUES (:group_id, :display_name, :is_child, :sort_order)'
+                );
+                foreach ($newPeople as $person) {
+                    $addGuest->execute([
+                        'group_id' => $groupId,
+                        'display_name' => $person['display_name'],
+                        'is_child' => $person['is_child'],
+                        'sort_order' => ++$sortOrder,
+                    ]);
+                }
+            }
+
+            resequenceGuests($groupId);
+            $pdo->commit();
+            flash('success', 'Der Haushalt wurde aktualisiert.');
+        } catch (PDOException $exception) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            if ((string) $exception->getCode() !== '23000') {
+                throw $exception;
+            }
+            flash('error', 'Diese Bezeichnung wird bereits verwendet. Bitte eine eindeutige Bezeichnung wählen.');
+        }
+        redirect('/brautpaar/gaeste/' . $groupId);
+    }
+
+    if ($path === '/brautpaar/gaeste/status' && request_method() === 'POST') {
+        require_post();
+        Auth::requireAdmin();
+        $groupId = (int) filter_var($_POST['group_id'] ?? 0, FILTER_VALIDATE_INT);
+        $active = ($_POST['active'] ?? '') === '1' ? 1 : 0;
+        $update = Database::connection()->prepare('UPDATE guest_groups SET active = :active WHERE id = :id');
+        $update->execute(['active' => $active, 'id' => $groupId]);
+        flash('success', $active ? 'Der Haushalt kann sich wieder anmelden.' : 'Der Haushalt wurde deaktiviert.');
+        redirect('/brautpaar/gaeste');
+    }
+
+    if ($path === '/brautpaar/gaeste/loeschen' && request_method() === 'POST') {
+        require_post();
+        Auth::requireAdmin();
+        $groupId = (int) filter_var($_POST['group_id'] ?? 0, FILTER_VALIDATE_INT);
+        $group = fetchGuestGroup($groupId);
+        if ($group === null) {
+            flash('error', 'Dieser Haushalt existiert nicht mehr.');
+            redirect('/brautpaar/gaeste');
+        }
+        $delete = Database::connection()->prepare('DELETE FROM guest_groups WHERE id = :id');
+        $delete->execute(['id' => $groupId]);
+        flash('success', 'Der Haushalt und alle zugehörigen Daten wurden gelöscht.');
+        redirect('/brautpaar/gaeste');
     }
 
     if ($path === '/brautpaar/wunschliste' && request_method() === 'GET') {
@@ -608,6 +907,58 @@ function fetchRsvpRows(): array
          JOIN guest_groups gg ON gg.id = g.group_id
          ORDER BY rs.submitted_at, gg.display_name, g.sort_order'
     )->fetchAll();
+}
+
+function fetchGuestGroup(int $groupId): ?array
+{
+    $statement = Database::connection()->prepare(
+        'SELECT id, display_name, normalized_login, active FROM guest_groups WHERE id = :id'
+    );
+    $statement->execute(['id' => $groupId]);
+    return $statement->fetch() ?: null;
+}
+
+/**
+ * Normalisiert die Personeneingaben eines Formulars; null signalisiert einen zu langen Namen.
+ *
+ * @return array<int, array{display_name:string, is_child:int}>|null
+ */
+function collectGuestPeople(mixed $rows): ?array
+{
+    $people = [];
+    foreach ((array) $rows as $entry) {
+        if (!is_array($entry)) {
+            continue;
+        }
+        $name = trim((string) ($entry['display_name'] ?? ''));
+        if ($name === '') {
+            continue;
+        }
+        if (text_length($name) > 190) {
+            return null;
+        }
+        $people[] = ['display_name' => $name, 'is_child' => ($entry['is_child'] ?? '') === '1' ? 1 : 0];
+    }
+    return $people;
+}
+
+/**
+ * Hält sort_order lückenlos, sonst kollidiert der UNIQUE-Index beim nächsten Einfügen.
+ */
+function resequenceGuests(int $groupId): void
+{
+    $pdo = Database::connection();
+    $rows = $pdo->prepare('SELECT id FROM guests WHERE group_id = :group_id ORDER BY sort_order, id FOR UPDATE');
+    $rows->execute(['group_id' => $groupId]);
+    $ids = $rows->fetchAll(PDO::FETCH_COLUMN);
+
+    $park = $pdo->prepare('UPDATE guests SET sort_order = :sort_order WHERE id = :id');
+    foreach ($ids as $index => $id) {
+        $park->execute(['sort_order' => 100 + $index, 'id' => (int) $id]);
+    }
+    foreach ($ids as $index => $id) {
+        $park->execute(['sort_order' => $index + 1, 'id' => (int) $id]);
+    }
 }
 
 function fetchWallMessages(bool $includeHidden): array

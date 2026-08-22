@@ -122,21 +122,79 @@ function partner_initial(string $settingKey): string
     return $name === '' ? '?' : text_slice($name, 0, 1);
 }
 
+/**
+ * Alle Einstellungen werden einmal pro Request geladen; das Layout allein liest sonst rund ein Dutzend Schlüssel.
+ *
+ * @return array<string, string|null>
+ */
+function content_settings_cache(bool $reset = false): array
+{
+    /** @var array<string, string|null>|null $cache */
+    static $cache = null;
+
+    if ($reset) {
+        $cache = null;
+        return [];
+    }
+    if ($cache !== null) {
+        return $cache;
+    }
+
+    $cache = [];
+    foreach (Database::connection()->query('SELECT setting_key, setting_value FROM content_settings')->fetchAll() as $row) {
+        $cache[(string) $row['setting_key']] = $row['setting_value'] === null ? null : (string) $row['setting_value'];
+    }
+    return $cache;
+}
+
+function reset_content_setting_cache(): void
+{
+    content_settings_cache(true);
+}
+
 function content_setting(string $key, ?string $default = null): ?string
 {
-    $statement = Database::connection()->prepare('SELECT setting_value FROM content_settings WHERE setting_key = :setting_key');
-    $statement->execute(['setting_key' => $key]);
-    $value = $statement->fetchColumn();
-    return $value === false ? $default : (string) $value;
+    $cache = content_settings_cache();
+    return array_key_exists($key, $cache) ? ($cache[$key] ?? $default) : $default;
 }
 
 function set_content_setting(string $key, ?string $value): void
 {
-    $statement = Database::connection()->prepare(
+    set_content_settings([$key => $value]);
+}
+
+/** @param array<string, string|null> $values */
+function set_content_settings(array $values): void
+{
+    if ($values === []) {
+        return;
+    }
+
+    $pdo = Database::connection();
+    $statement = $pdo->prepare(
         'INSERT INTO content_settings (setting_key, setting_value) VALUES (:setting_key, :setting_value)
          ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)'
     );
-    $statement->execute(['setting_key' => $key, 'setting_value' => $value]);
+
+    $ownsTransaction = !$pdo->inTransaction();
+    if ($ownsTransaction) {
+        $pdo->beginTransaction();
+    }
+    try {
+        foreach ($values as $key => $value) {
+            $statement->execute(['setting_key' => $key, 'setting_value' => $value]);
+        }
+        if ($ownsTransaction) {
+            $pdo->commit();
+        }
+    } catch (Throwable $exception) {
+        if ($ownsTransaction && $pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        throw $exception;
+    }
+
+    reset_content_setting_cache();
 }
 
 function text_length(string $value): int

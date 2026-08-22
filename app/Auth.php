@@ -13,7 +13,7 @@ final class Auth
         }
 
         $statement = Database::connection()->prepare(
-            'SELECT id, display_name, adult_count FROM guest_groups WHERE id = :id AND active = 1'
+            'SELECT id, display_name FROM guest_groups WHERE id = :id AND active = 1'
         );
         $statement->execute(['id' => (int) $groupId]);
         $group = $statement->fetch();
@@ -59,13 +59,20 @@ final class Auth
         return ($_SESSION['admin_authenticated'] ?? false) === true;
     }
 
+    public const MIN_PASSWORD_LENGTH = 20;
+
+    public static function adminPasswordHash(): string
+    {
+        return trim((string) content_setting(Settings::PASSWORD_KEY, ''));
+    }
+
     public static function loginAdmin(string $password): bool
     {
         if (Security::isRateLimited('admin')) {
             return false;
         }
 
-        $hash = Env::get('COUPLE_PASSWORD_HASH', '');
+        $hash = self::adminPasswordHash();
         if ($hash === '' || !password_verify($password, $hash)) {
             Security::recordFailure('admin');
             return false;
@@ -76,6 +83,11 @@ final class Auth
         $_SESSION['admin_authenticated'] = true;
         unset($_SESSION['guest_group_id']);
         return true;
+    }
+
+    public static function setAdminPassword(string $password): void
+    {
+        set_content_setting(Settings::PASSWORD_KEY, password_hash($password, PASSWORD_DEFAULT));
     }
 
     public static function requireAdmin(): void

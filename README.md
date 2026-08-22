@@ -28,9 +28,17 @@ npm ci
 npm test
 ```
 
-Anschliessend Datenbank und DocumentRoot konfigurieren. Das Schema wird beim ersten HTTP-Aufruf idempotent angelegt. Veranstaltungswerte werden direkt in `content_settings` gespeichert; eine Liste der verwendeten Schlüssel steht in `database/settings.example.sql`.
+Anschliessend Datenbank und DocumentRoot konfigurieren. Das Schema wird beim ersten HTTP-Aufruf idempotent angelegt. Veranstaltungswerte werden unter `/brautpaar/einstellungen` gepflegt und in `content_settings` gespeichert; eine Liste der verwendeten Schlüssel steht in `database/settings.example.sql`.
 
-Gäste und Haushalte werden direkt in `guest_groups` und `guests` verwaltet. Personenbezogene Importdateien gehören nicht in das Repository.
+Für die erste Anmeldung im Brautpaar-Bereich einmalig einen Passwort-Hash in `content_settings` unter dem Schlüssel `admin_password_hash` hinterlegen:
+
+```bash
+php -r "echo password_hash('sicheres-passwort', PASSWORD_DEFAULT), PHP_EOL;"
+```
+
+Danach lässt sich das Passwort direkt im Brautpaar-Bereich ändern.
+
+Gäste und Haushalte werden unter `/brautpaar/gaeste` verwaltet. Personenbezogene Importdateien gehören nicht in das Repository.
 
 ## Serverstruktur
 

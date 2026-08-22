@@ -11,7 +11,7 @@
     <button class="button button-primary" type="submit">Wunsch hinzufügen</button>
 </form>
 
-<section class="admin-list reveal-group">
+<section class="admin-list card-grid reveal-group">
     <?php foreach ($items as $item): ?>
         <article>
             <div class="admin-wish-content"><h2><?= h($item['title']) ?></h2><p><?= $item['description'] ? nl2br(h($item['description'])) : 'Keine Beschreibung' ?></p>

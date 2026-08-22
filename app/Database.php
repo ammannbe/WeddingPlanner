@@ -52,6 +52,9 @@ final class Database
         $check->execute(['version' => $version]);
         if ($check->fetchColumn() !== false) {
             self::migrateWishlistCapacity();
+            self::migrateAdminPassword();
+            self::dropPrivacyPurge();
+            self::migrateGuestChildFlag();
             return;
         }
 
@@ -65,6 +68,96 @@ final class Database
         self::migrateWishlistCapacity();
         $insert = self::connection()->prepare('INSERT IGNORE INTO schema_migrations (version) VALUES (:version)');
         $insert->execute(['version' => $version]);
+        self::migrateAdminPassword();
+        self::dropPrivacyPurge();
+        self::migrateGuestChildFlag();
+    }
+
+    /**
+     * Ersetzt die manuell gepflegte Erwachsenenzahl durch ein Kind-Kennzeichen pro Person.
+     */
+    private static function migrateGuestChildFlag(): void
+    {
+        $pdo = self::connection();
+        $migrationVersion = hash('sha256', 'guest-child-flag-v1');
+        $migrationCheck = $pdo->prepare('SELECT version FROM schema_migrations WHERE version = :version');
+        $migrationCheck->execute(['version' => $migrationVersion]);
+        if ($migrationCheck->fetchColumn() !== false) {
+            return;
+        }
+
+        $column = $pdo->query(
+            "SELECT COUNT(*) FROM information_schema.COLUMNS
+             WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'guests' AND COLUMN_NAME = 'is_child'"
+        );
+        if ((int) $column->fetchColumn() === 0) {
+            $pdo->exec('ALTER TABLE guests ADD COLUMN is_child TINYINT(1) NOT NULL DEFAULT 0 AFTER display_name');
+        }
+
+        $legacy = $pdo->query(
+            "SELECT COUNT(*) FROM information_schema.COLUMNS
+             WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'guest_groups' AND COLUMN_NAME = 'adult_count'"
+        );
+        if ((int) $legacy->fetchColumn() > 0) {
+            // Personen jenseits der bisherigen Erwachsenenzahl gelten als Kinder.
+            $pdo->exec(
+                'UPDATE guests g
+                 JOIN guest_groups gg ON gg.id = g.group_id
+                 SET g.is_child = 1
+                 WHERE g.sort_order > gg.adult_count'
+            );
+            $pdo->exec('ALTER TABLE guest_groups DROP COLUMN adult_count');
+        }
+
+        $insert = $pdo->prepare('INSERT IGNORE INTO schema_migrations (version) VALUES (:version)');
+        $insert->execute(['version' => $migrationVersion]);
+    }
+
+    /**
+     * Entfernt die Reste der automatischen Datenlöschung.
+     */
+    private static function dropPrivacyPurge(): void
+    {
+        $pdo = self::connection();
+        $migrationVersion = hash('sha256', 'drop-privacy-purge-v1');
+        $migrationCheck = $pdo->prepare('SELECT version FROM schema_migrations WHERE version = :version');
+        $migrationCheck->execute(['version' => $migrationVersion]);
+        if ($migrationCheck->fetchColumn() !== false) {
+            return;
+        }
+
+        $pdo->exec('DROP TABLE IF EXISTS privacy_purges');
+        $pdo->prepare('DELETE FROM content_settings WHERE setting_key = :setting_key')
+            ->execute(['setting_key' => 'privacy_delete_at']);
+
+        $insert = $pdo->prepare('INSERT IGNORE INTO schema_migrations (version) VALUES (:version)');
+        $insert->execute(['version' => $migrationVersion]);
+    }
+
+    /**
+     * Übernimmt das bisher in der .env hinterlegte Brautpaar-Passwort einmalig in die Datenbank.
+     */
+    private static function migrateAdminPassword(): void
+    {
+        $pdo = self::connection();
+        $migrationVersion = hash('sha256', 'admin-password-to-db-v1');
+        $migrationCheck = $pdo->prepare('SELECT version FROM schema_migrations WHERE version = :version');
+        $migrationCheck->execute(['version' => $migrationVersion]);
+        if ($migrationCheck->fetchColumn() !== false) {
+            return;
+        }
+
+        $legacyHash = trim(Env::get('COUPLE_PASSWORD_HASH', ''));
+        if ($legacyHash !== '') {
+            $seed = $pdo->prepare(
+                'INSERT INTO content_settings (setting_key, setting_value) VALUES (:setting_key, :setting_value)
+                 ON DUPLICATE KEY UPDATE setting_value = IF(TRIM(COALESCE(setting_value, "")) = "", VALUES(setting_value), setting_value)'
+            );
+            $seed->execute(['setting_key' => Settings::PASSWORD_KEY, 'setting_value' => $legacyHash]);
+        }
+
+        $insert = $pdo->prepare('INSERT IGNORE INTO schema_migrations (version) VALUES (:version)');
+        $insert->execute(['version' => $migrationVersion]);
     }
 
     private static function migrateWishlistCapacity(): void

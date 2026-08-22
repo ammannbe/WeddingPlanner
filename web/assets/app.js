@@ -83,6 +83,54 @@
     });
   });
 
+  document.querySelectorAll('[data-repeatable]').forEach((container) => {
+    const list = container.querySelector('[data-repeatable-list]');
+    const template = container.querySelector('[data-repeatable-template]');
+    if (!list || !template) return;
+
+    const emptyHint = container.querySelector('[data-repeatable-empty]');
+    const minRows = Number(container.dataset.repeatableMin || 0);
+    let nextIndex = list.querySelectorAll('[data-repeatable-row]').length;
+
+    const syncEmpty = () => {
+      if (emptyHint) emptyHint.hidden = list.querySelectorAll('[data-repeatable-row]').length > 0;
+    };
+
+    container.querySelector('[data-repeatable-add]')?.addEventListener('click', () => {
+      const holder = document.createElement('div');
+      holder.innerHTML = template.innerHTML.replaceAll('__index__', String(nextIndex));
+      nextIndex += 1;
+      const row = holder.firstElementChild;
+      if (!row) return;
+      list.append(row);
+      syncEmpty();
+      row.querySelector('input')?.focus();
+    });
+
+    list.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-repeatable-remove]');
+      if (!button) return;
+      const row = button.closest('[data-repeatable-row]');
+      if (!row) return;
+      if (list.querySelectorAll('[data-repeatable-row]').length <= minRows) {
+        row.querySelectorAll('input').forEach((input) => { input.value = ''; });
+        return;
+      }
+      // required würde das Absenden blockieren, sobald die Zeile aus dem DOM entfernt ist.
+      row.querySelectorAll('[required]').forEach((input) => input.removeAttribute('required'));
+      row.remove();
+      syncEmpty();
+    });
+
+    syncEmpty();
+  });
+
+  document.querySelectorAll('form[data-confirm]').forEach((form) => {
+    form.addEventListener('submit', (event) => {
+      if (!window.confirm(form.dataset.confirm)) event.preventDefault();
+    });
+  });
+
   const stage = document.querySelector('[data-wall-stage]');
   if (stage) {
     const slides = [...stage.querySelectorAll('[data-wall-slide]')];

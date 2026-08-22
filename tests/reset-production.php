@@ -20,7 +20,6 @@ try {
         'wall_messages',
         'wishlist_items',
         'login_attempts',
-        'privacy_purges',
     ];
     $before = [];
     foreach ($tables as $table) {
@@ -34,7 +33,6 @@ try {
     $pdo->exec('DELETE FROM wall_messages');
     $pdo->exec('DELETE FROM wishlist_items');
     $pdo->exec('DELETE FROM login_attempts');
-    $pdo->exec('DELETE FROM privacy_purges');
     $pdo->commit();
 
     $menuPdf = dirname(__DIR__) . '/storage/menu/menu.pdf';

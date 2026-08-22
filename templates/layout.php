@@ -18,8 +18,8 @@ $fullTitle = $pageTitle !== '' ? $pageTitle . ' · ' . $siteName : $siteName . (
     <meta name="theme-color" content="#f7f2e9">
     <meta name="description" content="<?= h($siteName . ($eventDate !== '' ? ' · ' . $eventDate : '')) ?>">
     <title><?= h($fullTitle) ?></title>
-    <link rel="stylesheet" href="/assets/styles.css?v=7">
-    <script src="/assets/app.js?v=7" defer></script>
+    <link rel="stylesheet" href="/assets/styles.css?v=9">
+    <script src="/assets/app.js?v=9" defer></script>
 </head>
 <body class="<?= $isAdmin ? 'admin-context' : '' ?>">
 <a class="skip-link" href="#main">Zum Inhalt springen</a>
@@ -45,9 +45,11 @@ $fullTitle = $pageTitle !== '' ? $pageTitle . ' · ' . $siteName : $siteName . (
             <?php else: ?>
                 <a href="/brautpaar/dashboard">Dashboard</a>
                 <a href="/brautpaar/anmeldungen">Anmeldungen</a>
+                <a href="/brautpaar/gaeste">Gäste</a>
                 <a href="/brautpaar/wunschliste">Wunschliste</a>
                 <a href="/brautpaar/pinnwand">Pinnwand</a>
                 <a href="/brautpaar/menu">Menü</a>
+                <a href="/brautpaar/einstellungen">Einstellungen</a>
             <?php endif; ?>
             <form action="/logout" method="post" class="logout-form">
                 <input type="hidden" name="_csrf" value="<?= h(Csrf::token()) ?>">

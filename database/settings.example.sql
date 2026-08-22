@@ -1,7 +1,10 @@
 -- Beispielstruktur ohne produktive oder personenbezogene Werte.
 -- Die Werte werden installationsspezifisch direkt in content_settings gepflegt.
 
+-- admin_password_hash: password_hash() des Brautpaar-Passworts, danach im Brautpaar-Bereich änderbar.
+
 INSERT INTO content_settings (setting_key, setting_value) VALUES
+('admin_password_hash', ''),
 ('site_name', ''),
 ('partner_one', ''),
 ('partner_two', ''),
@@ -11,7 +14,6 @@ INSERT INTO content_settings (setting_key, setting_value) VALUES
 ('photos_release_at', ''),
 ('wall_release_at', ''),
 ('menu_release_at', ''),
-('privacy_delete_at', ''),
 ('change_contact', ''),
 ('locations_json', '{}'),
 ('photos_json', '{}'),

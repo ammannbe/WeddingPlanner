@@ -21,6 +21,8 @@ const expected = [
   'app/bootstrap.php', 'database/schema.sql', 'web/index.php',
   'web/.htaccess', 'web/assets/styles.css', 'web/assets/app.js',
   'templates/landing.php', 'templates/admin_dashboard.php',
+  'templates/admin_settings.php', 'templates/admin_guests.php',
+  'templates/admin_guest_detail.php', 'app/Settings.php',
   'web/assets/fonts/allura-latin-400-normal.woff2',
   'web/assets/fonts/cormorant-garamond-latin-400-normal.woff2',
   'web/assets/fonts/inter-latin-400-normal.woff2',
@@ -45,21 +47,27 @@ assert(!publicFiles.some((file) => path.basename(file) === '.env'), '.env darf n
 assert(!publicFiles.some((file) => file.endsWith('.sql')), 'SQL-Dateien dürfen nicht im Web-Root liegen');
 
 const index = fs.readFileSync(path.join(root, 'web/index.php'), 'utf8');
-for (const route of ['/anmeldung', '/wunschliste', '/pinnwand', '/schnappschuesse', '/menu', '/brautpaar']) {
+for (const route of ['/anmeldung', '/wunschliste', '/pinnwand', '/schnappschuesse', '/menu', '/brautpaar',
+  '/brautpaar/einstellungen', '/brautpaar/gaeste', '/brautpaar/passwort']) {
   assert(index.includes(`'${route}'`), `Route fehlt: ${route}`);
 }
 const phpSource = files.filter((file) => file.endsWith('.php')).map((file) => fs.readFileSync(file, 'utf8')).join('\n');
 assert(phpSource.includes('Csrf::verify'), 'CSRF-Prüfung fehlt');
+assert(phpSource.includes('admin_password_hash'), 'Brautpaar-Passwort wird nicht in der Datenbank verwaltet');
+assert(index.includes('Security::normalizeLogin'), 'Anmeldename der Haushalte wird nicht normalisiert');
 assert(index.includes('Auth::requireGuest'), 'Gastschutz fehlt');
 assert(index.includes('Auth::requireAdmin'), 'Brautpaar-Schutz fehlt');
 assert(index.includes('reservation_limit'), 'Reservationslimit fehlt');
 assert(index.includes('FOR UPDATE'), 'Reservationslimit ist nicht gegen parallele Buchungen geschützt');
 
 const schema = fs.readFileSync(path.join(root, 'database/schema.sql'), 'utf8');
+assert(!schema.includes('privacy_purges'), 'Die automatische Datenlöschung wurde entfernt');
 assert(schema.includes('reservation_limit SMALLINT UNSIGNED NULL'), 'Optionale Reservationsanzahl fehlt im Schema');
 assert(schema.includes('UNIQUE KEY wishlist_item_group_unique (item_id, group_id)'), 'Mehrfachreservationen pro Wunsch fehlen');
 
 const secretPatterns = [/DB_PASSWORD[ \t]*=[ \t]*[^\s#][^\r\n]*/, /COUPLE_PASSWORD_HASH[ \t]*=[ \t]*\$2[^\r\n]*/];
+assert(!fs.readFileSync(path.join(root, '.env.example'), 'utf8').includes('COUPLE_PASSWORD_HASH'),
+  'Das Brautpaar-Passwort gehört in die Datenbank, nicht in die .env');
 const personalDataPatterns = [
   /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i,
   /\bCH\d{2}(?:[ ]?\d){17}\b/,
