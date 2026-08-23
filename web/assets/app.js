@@ -132,8 +132,13 @@
 
   document.querySelectorAll('[data-repeatable]').forEach((container) => {
     const list = container.querySelector('[data-repeatable-list]');
+    if (!list) return;
+
+    // Sortieren funktioniert auch ohne Vorlage, etwa wenn Zeilen nur serverseitig entstehen.
+    if (container.hasAttribute('data-repeatable-sortable')) enableRowSorting(list);
+
     const template = container.querySelector('[data-repeatable-template]');
-    if (!list || !template) return;
+    if (!template) return;
 
     const emptyHint = container.querySelector('[data-repeatable-empty]');
     const minRows = Number(container.dataset.repeatableMin || 0);
@@ -168,8 +173,6 @@
       row.remove();
       syncEmpty();
     });
-
-    if (container.hasAttribute('data-repeatable-sortable')) enableRowSorting(list);
 
     syncEmpty();
   });

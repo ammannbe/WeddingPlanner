@@ -21,5 +21,6 @@ INSERT INTO content_settings (setting_key, setting_value) VALUES
 ('bank_iban', ''),
 ('bank_account_holders', ''),
 ('bank_address', ''),
-('bank_qr_svg', '')
+('bank_qr_svg', ''),
+('planning_notes', '')
 ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value);

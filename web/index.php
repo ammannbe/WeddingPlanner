@@ -61,6 +61,23 @@ try {
         exit;
     }
 
+    if ($path === '/planung' && request_method() === 'GET') {
+        requirePlanningHelper();
+        view('planning', [
+            'phases' => Planning::phasesWithTasks(),
+            'notes' => (string) setting(Planning::NOTES_KEY, ''),
+        ], 'Planung');
+        exit;
+    }
+
+    if ($path === '/planung' && request_method() === 'POST') {
+        require_post();
+        requirePlanningHelper();
+        savePlanningTasks((array) ($_POST['tasks'] ?? []), false);
+        flash('success', 'Die Planung wurde aktualisiert.');
+        redirect('/planung');
+    }
+
     if ($path === '/anmeldung' && request_method() === 'GET') {
         $group = Auth::requireGuest();
         $submitted = Database::connection()->prepare('SELECT id FROM rsvp_submissions WHERE group_id = :group_id');
@@ -422,6 +439,93 @@ try {
         set_content_setting('locations_json', $encoded);
         flash('success', 'Das Programm wurde gespeichert.');
         redirect('/brautpaar/programm');
+    }
+
+    if ($path === '/brautpaar/planung' && request_method() === 'GET') {
+        Auth::requireAdmin();
+        view('admin_planning', [
+            'phases' => Planning::phasesWithTasks(),
+            'notes' => (string) setting(Planning::NOTES_KEY, ''),
+        ], 'Planung');
+        exit;
+    }
+
+    if ($path === '/brautpaar/planung/notizen' && request_method() === 'POST') {
+        require_post();
+        Auth::requireAdmin();
+        $notes = trim((string) ($_POST['notes'] ?? ''));
+        if (text_length($notes) > 10000) {
+            flash('error', 'Die Notizen sind zu lang (maximal 10000 Zeichen).');
+            redirect('/brautpaar/planung');
+        }
+        set_content_setting(Planning::NOTES_KEY, $notes);
+        flash('success', 'Die Notizen wurden gespeichert.');
+        redirect('/brautpaar/planung');
+    }
+
+    if ($path === '/brautpaar/planung/abschnitt/neu' && request_method() === 'POST') {
+        require_post();
+        Auth::requireAdmin();
+        $title = trim((string) ($_POST['title'] ?? ''));
+        if ($title === '' || text_length($title) > 190) {
+            flash('error', 'Bitte eine Bezeichnung mit höchstens 190 Zeichen angeben.');
+            redirect('/brautpaar/planung');
+        }
+        $insert = Database::connection()->prepare(
+            'INSERT INTO planning_phases (title, sort_order) VALUES (:title, :sort_order)'
+        );
+        $insert->execute(['title' => $title, 'sort_order' => Planning::nextPhaseSortOrder()]);
+        flash('success', 'Der Zeitabschnitt wurde angelegt.');
+        redirect('/brautpaar/planung');
+    }
+
+    if ($path === '/brautpaar/planung/abschnitt/loeschen' && request_method() === 'POST') {
+        require_post();
+        Auth::requireAdmin();
+        $phaseId = (int) filter_var($_POST['phase_id'] ?? 0, FILTER_VALIDATE_INT);
+        $delete = Database::connection()->prepare('DELETE FROM planning_phases WHERE id = :id');
+        $delete->execute(['id' => $phaseId]);
+        flash('success', 'Der Zeitabschnitt und seine Aufgaben wurden gelöscht.');
+        redirect('/brautpaar/planung');
+    }
+
+    if ($path === '/brautpaar/planung/aufgabe/neu' && request_method() === 'POST') {
+        require_post();
+        Auth::requireAdmin();
+        $phaseId = (int) filter_var($_POST['phase_id'] ?? 0, FILTER_VALIDATE_INT);
+        $title = trim((string) ($_POST['title'] ?? ''));
+        if ($phaseId <= 0 || !Planning::phaseExists($phaseId) || $title === '' || text_length($title) > 190) {
+            flash('error', 'Bitte einen Zeitabschnitt und eine Bezeichnung mit höchstens 190 Zeichen wählen.');
+            redirect('/brautpaar/planung');
+        }
+        $insert = Database::connection()->prepare(
+            'INSERT INTO planning_tasks (phase_id, title, sort_order) VALUES (:phase_id, :title, :sort_order)'
+        );
+        $insert->execute([
+            'phase_id' => $phaseId,
+            'title' => $title,
+            'sort_order' => Planning::nextTaskSortOrder($phaseId),
+        ]);
+        flash('success', 'Die Aufgabe wurde hinzugefügt.');
+        redirect('/brautpaar/planung');
+    }
+
+    if ($path === '/brautpaar/planung/aufgabe/loeschen' && request_method() === 'POST') {
+        require_post();
+        Auth::requireAdmin();
+        $taskId = (int) filter_var($_POST['task_id'] ?? 0, FILTER_VALIDATE_INT);
+        $delete = Database::connection()->prepare('DELETE FROM planning_tasks WHERE id = :id');
+        $delete->execute(['id' => $taskId]);
+        flash('success', 'Die Aufgabe wurde gelöscht.');
+        redirect('/brautpaar/planung');
+    }
+
+    if ($path === '/brautpaar/planung/speichern' && request_method() === 'POST') {
+        require_post();
+        Auth::requireAdmin();
+        savePlanningTasks((array) ($_POST['tasks'] ?? []), true);
+        flash('success', 'Die Planung wurde gespeichert.');
+        redirect('/brautpaar/planung');
     }
 
     if ($path === '/brautpaar/einstellungen' && request_method() === 'GET') {
@@ -936,6 +1040,96 @@ function fetchGuestGroup(int $groupId): ?array
     );
     $statement->execute(['id' => $groupId]);
     return $statement->fetch() ?: null;
+}
+
+/**
+ * Die Planung ist für das Brautpaar sowie Tafelmajor und Trauzeugen bestimmt.
+ */
+function requirePlanningHelper(): void
+{
+    if (Auth::isAdmin()) {
+        return;
+    }
+    $group = Auth::requireGuest();
+    if ((int) ($group['is_privileged'] ?? 0) !== 1) {
+        http_response_code(404);
+        view('error', ['heading' => 'Seite nicht gefunden', 'message' => 'Diese Seite gibt es leider nicht.'], 'Nicht gefunden');
+        exit;
+    }
+}
+
+/**
+ * Übernimmt Status und Notiz je Aufgabe; die Reihenfolge nur im Brautpaar-Bereich.
+ *
+ * @param array<int|string, mixed> $rows
+ */
+function savePlanningTasks(array $rows, bool $applyOrder): void
+{
+    $pdo = Database::connection();
+    $pdo->beginTransaction();
+    try {
+        $orderedIds = [];
+        foreach ($rows as $taskId => $row) {
+            if (!is_array($row)) {
+                continue;
+            }
+            $taskId = (int) $taskId;
+            if ($taskId <= 0) {
+                continue;
+            }
+            $orderedIds[] = $taskId;
+
+            $note = trim((string) ($row['note'] ?? ''));
+            if (text_length($note) > 2000) {
+                $pdo->rollBack();
+                flash('error', 'Eine Notiz ist zu lang (maximal 2000 Zeichen).');
+                redirect($applyOrder ? '/brautpaar/planung' : '/planung');
+            }
+            if (!Planning::updateProgress($taskId, (string) ($row['status'] ?? 'todo'), $note)) {
+                $pdo->rollBack();
+                flash('error', 'Ein Status ist ungültig.');
+                redirect($applyOrder ? '/brautpaar/planung' : '/planung');
+            }
+
+            if ($applyOrder) {
+                $title = trim((string) ($row['title'] ?? ''));
+                if ($title === '' || text_length($title) > 190) {
+                    $pdo->rollBack();
+                    flash('error', 'Aufgaben brauchen eine Bezeichnung mit höchstens 190 Zeichen.');
+                    redirect('/brautpaar/planung');
+                }
+                $update = $pdo->prepare('UPDATE planning_tasks SET title = :title WHERE id = :id');
+                $update->execute(['title' => $title, 'id' => $taskId]);
+            }
+        }
+
+        if ($applyOrder) {
+            $renamePhase = $pdo->prepare('UPDATE planning_phases SET title = :title WHERE id = :id');
+            $phaseIds = [];
+            foreach ((array) ($_POST['phases'] ?? []) as $phaseId => $phase) {
+                $phaseId = (int) $phaseId;
+                if ($phaseId <= 0 || !is_array($phase)) {
+                    continue;
+                }
+                $title = trim((string) ($phase['title'] ?? ''));
+                if ($title === '' || text_length($title) > 190) {
+                    $pdo->rollBack();
+                    flash('error', 'Zeitabschnitte brauchen eine Bezeichnung mit höchstens 190 Zeichen.');
+                    redirect('/brautpaar/planung');
+                }
+                $renamePhase->execute(['title' => $title, 'id' => $phaseId]);
+                $phaseIds[] = $phaseId;
+            }
+            Planning::applyOrder('planning_tasks', $orderedIds);
+            Planning::applyOrder('planning_phases', $phaseIds);
+        }
+        $pdo->commit();
+    } catch (Throwable $exception) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        throw $exception;
+    }
 }
 
 /**

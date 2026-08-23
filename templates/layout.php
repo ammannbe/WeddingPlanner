@@ -18,8 +18,8 @@ $fullTitle = $pageTitle !== '' ? $pageTitle . ' · ' . $siteName : $siteName . (
     <meta name="theme-color" content="#f7f2e9">
     <meta name="description" content="<?= h($siteName . ($eventDate !== '' ? ' · ' . $eventDate : '')) ?>">
     <title><?= h($fullTitle) ?></title>
-    <link rel="stylesheet" href="/assets/styles.css?v=11">
-    <script src="/assets/app.js?v=11" defer></script>
+    <link rel="stylesheet" href="/assets/styles.css?v=13">
+    <script src="/assets/app.js?v=13" defer></script>
 </head>
 <body class="<?= $isAdmin ? 'admin-context' : '' ?>">
 <a class="skip-link" href="#main">Zum Inhalt springen</a>
@@ -42,11 +42,13 @@ $fullTitle = $pageTitle !== '' ? $pageTitle . ' · ' . $siteName : $siteName . (
                 <a href="/pinnwand">Pinnwand</a>
                 <a href="/schnappschuesse">Schnappschüsse</a>
                 <a href="/menu">Menü</a>
+                <?php if ((int) ($guestGroup['is_privileged'] ?? 0) === 1): ?><a href="/planung">Planung</a><?php endif; ?>
             <?php else: ?>
                 <a href="/brautpaar/dashboard">Dashboard</a>
                 <a href="/brautpaar/anmeldungen">Anmeldungen</a>
                 <a href="/brautpaar/gaeste">Gäste</a>
                 <a href="/brautpaar/programm">Programm</a>
+                <a href="/brautpaar/planung">Planung</a>
                 <a href="/brautpaar/wunschliste">Wunschliste</a>
                 <a href="/brautpaar/pinnwand">Pinnwand</a>
                 <a href="/brautpaar/menu">Menü</a>

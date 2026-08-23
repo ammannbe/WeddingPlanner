@@ -56,6 +56,7 @@ final class Database
             self::dropPrivacyPurge();
             self::migrateGuestChildFlag();
             self::migrateGuestRoles();
+            self::migratePlanning();
             return;
         }
 
@@ -73,6 +74,44 @@ final class Database
         self::dropPrivacyPurge();
         self::migrateGuestChildFlag();
         self::migrateGuestRoles();
+        self::migratePlanning();
+    }
+
+    private static function migratePlanning(): void
+    {
+        $pdo = self::connection();
+        $migrationVersion = hash('sha256', 'planning-tables-v1');
+        $migrationCheck = $pdo->prepare('SELECT version FROM schema_migrations WHERE version = :version');
+        $migrationCheck->execute(['version' => $migrationVersion]);
+        if ($migrationCheck->fetchColumn() !== false) {
+            return;
+        }
+
+        $pdo->exec(
+            'CREATE TABLE IF NOT EXISTS planning_phases (
+                id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+                title VARCHAR(190) NOT NULL,
+                sort_order SMALLINT UNSIGNED NOT NULL DEFAULT 100,
+                created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
+        );
+        $pdo->exec(
+            "CREATE TABLE IF NOT EXISTS planning_tasks (
+                id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+                phase_id INT UNSIGNED NOT NULL,
+                title VARCHAR(190) NOT NULL,
+                status ENUM('todo', 'working', 'discuss', 'done') NOT NULL DEFAULT 'todo',
+                note TEXT NULL,
+                sort_order SMALLINT UNSIGNED NOT NULL DEFAULT 100,
+                created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                KEY planning_tasks_phase (phase_id, sort_order),
+                CONSTRAINT planning_task_phase_fk FOREIGN KEY (phase_id) REFERENCES planning_phases(id) ON DELETE CASCADE
+             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+        );
+
+        $insert = $pdo->prepare('INSERT IGNORE INTO schema_migrations (version) VALUES (:version)');
+        $insert->execute(['version' => $migrationVersion]);
     }
 
     /**

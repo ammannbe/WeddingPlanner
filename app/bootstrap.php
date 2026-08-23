@@ -10,6 +10,7 @@ require APP_ROOT . '/app/Security.php';
 require APP_ROOT . '/app/Csrf.php';
 require APP_ROOT . '/app/Auth.php';
 require APP_ROOT . '/app/Settings.php';
+require APP_ROOT . '/app/Planning.php';
 require APP_ROOT . '/app/helpers.php';
 
 Env::load(APP_ROOT . '/.env');
