@@ -19,7 +19,8 @@
     <a class="feature-card" href="/brautpaar/pinnwand"><h2>Pinnwand</h2><p><?= $wallReleased ? 'Beiträge lesen und präsentieren' : (setting_datetime('wall_release_at') !== null ? 'Freigabe am ' . h(format_event_date(setting_datetime('wall_release_at'), true)) : 'Noch nicht freigegeben') ?></p></a>
     <a class="feature-card" href="/brautpaar/menu"><h2>Menü</h2><p>HTML-Text und PDF vorbereiten</p></a>
     <a class="feature-card" href="/brautpaar/gaeste"><h2>Gäste</h2><p>Haushalte und Personen verwalten</p></a>
-    <a class="feature-card" href="/brautpaar/einstellungen"><h2>Einstellungen</h2><p>Namen, Termine, Orte und Bankverbindung</p></a>
+    <a class="feature-card" href="/brautpaar/programm"><h2>Programm</h2><p>Ablauf, Orte und interne Punkte</p></a>
+    <a class="feature-card" href="/brautpaar/einstellungen"><h2>Einstellungen</h2><p>Namen, Termine und Bankverbindung</p></a>
 </section>
 
 <section class="notice-card">

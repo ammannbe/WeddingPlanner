@@ -55,6 +55,7 @@ final class Database
             self::migrateAdminPassword();
             self::dropPrivacyPurge();
             self::migrateGuestChildFlag();
+            self::migrateGuestRoles();
             return;
         }
 
@@ -71,6 +72,39 @@ final class Database
         self::migrateAdminPassword();
         self::dropPrivacyPurge();
         self::migrateGuestChildFlag();
+        self::migrateGuestRoles();
+    }
+
+    /**
+     * Tafelmajor und Trauzeugen sehen zusätzliche Programmpunkte.
+     */
+    private static function migrateGuestRoles(): void
+    {
+        $pdo = self::connection();
+        $migrationVersion = hash('sha256', 'guest-roles-v1');
+        $migrationCheck = $pdo->prepare('SELECT version FROM schema_migrations WHERE version = :version');
+        $migrationCheck->execute(['version' => $migrationVersion]);
+        if ($migrationCheck->fetchColumn() !== false) {
+            return;
+        }
+
+        foreach (['is_toastmaster' => 'is_child', 'is_witness' => 'is_toastmaster'] as $column => $after) {
+            $exists = $pdo->prepare(
+                "SELECT COUNT(*) FROM information_schema.COLUMNS
+                 WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'guests' AND COLUMN_NAME = :column"
+            );
+            $exists->execute(['column' => $column]);
+            if ((int) $exists->fetchColumn() === 0) {
+                $pdo->exec(sprintf(
+                    'ALTER TABLE guests ADD COLUMN %s TINYINT(1) NOT NULL DEFAULT 0 AFTER %s',
+                    $column,
+                    $after
+                ));
+            }
+        }
+
+        $insert = $pdo->prepare('INSERT IGNORE INTO schema_migrations (version) VALUES (:version)');
+        $insert->execute(['version' => $migrationVersion]);
     }
 
     /**

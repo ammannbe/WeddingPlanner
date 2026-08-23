@@ -22,7 +22,9 @@
         <?php foreach ($members as $member): ?>
             <div class="person-row" data-repeatable-row>
                 <input type="text" name="members[<?= (int) $member['id'] ?>][display_name]" maxlength="190" value="<?= h($member['display_name']) ?>" required>
-                <label class="child-toggle"><input type="checkbox" name="members[<?= (int) $member['id'] ?>][is_child]" value="1"<?= (int) $member['is_child'] === 1 ? ' checked' : '' ?>> Kind</label>
+                <label class="role-toggle"><input type="checkbox" name="members[<?= (int) $member['id'] ?>][is_child]" value="1"<?= (int) $member['is_child'] === 1 ? ' checked' : '' ?>> Kind</label>
+                <label class="role-toggle"><input type="checkbox" name="members[<?= (int) $member['id'] ?>][is_toastmaster]" value="1"<?= (int) $member['is_toastmaster'] === 1 ? ' checked' : '' ?>> Tafelmajor</label>
+                <label class="role-toggle"><input type="checkbox" name="members[<?= (int) $member['id'] ?>][is_witness]" value="1"<?= (int) $member['is_witness'] === 1 ? ' checked' : '' ?>> Trauzeuge/-zeugin</label>
                 <button class="icon-button" type="button" data-repeatable-remove aria-label="Person entfernen">×</button>
             </div>
         <?php endforeach; ?>
@@ -30,7 +32,9 @@
     <template data-repeatable-template>
         <div class="person-row" data-repeatable-row>
             <input type="text" name="new_members[__index__][display_name]" maxlength="190" placeholder="Vor- und Nachname">
-            <label class="child-toggle"><input type="checkbox" name="new_members[__index__][is_child]" value="1"> Kind</label>
+            <label class="role-toggle"><input type="checkbox" name="new_members[__index__][is_child]" value="1"> Kind</label>
+            <label class="role-toggle"><input type="checkbox" name="new_members[__index__][is_toastmaster]" value="1"> Tafelmajor</label>
+            <label class="role-toggle"><input type="checkbox" name="new_members[__index__][is_witness]" value="1"> Trauzeuge/-zeugin</label>
             <button class="icon-button" type="button" data-repeatable-remove aria-label="Person entfernen">×</button>
         </div>
     </template>

@@ -24,10 +24,10 @@ final class Settings
             'rsvp_closes_at' => ['label' => 'Anmeldeschluss', 'group' => 'dates', 'type' => 'datetime'],
             'menu_release_at' => ['label' => 'Freigabe Menü', 'group' => 'dates', 'type' => 'datetime'],
             'photos_release_at' => ['label' => 'Freigabe Schnappschüsse', 'group' => 'dates', 'type' => 'datetime'],
+            'photos_release_end_at' => ['label' => 'Freigabe-Ende Schnappschüsse', 'group' => 'dates', 'type' => 'datetime', 'hint' => 'Danach sind Upload und Download nicht mehr erreichbar. Leer bedeutet: unbegrenzt.'],
             'wall_release_at' => ['label' => 'Freigabe Pinnwand', 'group' => 'dates', 'type' => 'datetime'],
 
             'photos_json' => ['label' => 'Fotolinks', 'group' => 'photos', 'type' => 'photos'],
-            'locations_json' => ['label' => 'Programm und Orte', 'group' => 'locations', 'type' => 'locations'],
 
             'bank_iban' => ['label' => 'IBAN', 'group' => 'bank', 'type' => 'text', 'max' => 60],
             'bank_account_holders' => ['label' => 'Kontoinhaber', 'group' => 'bank', 'type' => 'text', 'max' => 190],
@@ -41,7 +41,6 @@ final class Settings
         return [
             'general' => 'Allgemein',
             'dates' => 'Termine und Freigaben',
-            'locations' => 'Programm und Orte',
             'photos' => 'Schnappschüsse',
             'bank' => 'Bankverbindung',
         ];
@@ -70,9 +69,7 @@ final class Settings
     {
         return [
             'upload_url' => ['label' => 'Upload-Link', 'type' => 'url'],
-            'upload_expires' => ['label' => 'Upload verfügbar bis', 'type' => 'text', 'hint' => 'Freier Text, erscheint als Hinweis im Satz „Der Upload ist bis … geöffnet.“'],
             'download_url' => ['label' => 'Download-Link', 'type' => 'url'],
-            'download_expires' => ['label' => 'Download verfügbar bis', 'type' => 'text', 'hint' => 'Freier Text, erscheint als Hinweis im Satz „Der Download ist bis … verfügbar.“'],
         ];
     }
 
@@ -127,10 +124,6 @@ final class Settings
                     $values[$key] = $parsed->format('Y-m-d H:i:s');
                     break;
 
-                case 'locations':
-                    $values[$key] = self::encodeLocations($input['locations'] ?? [], $errors);
-                    break;
-
                 case 'photos':
                     $values[$key] = self::encodePhotos($input['photos'] ?? [], $errors);
                     break;
@@ -140,8 +133,10 @@ final class Settings
         return ['values' => $values, 'errors' => $errors];
     }
 
-    /** @param array<int, string> $errors */
-    private static function encodeLocations(mixed $rows, array &$errors): string
+    /**
+     * @param array<int, string> $errors
+     */
+    public static function encodeLocations(mixed $rows, array &$errors): string
     {
         if (!is_array($rows)) {
             return '[]';
@@ -169,6 +164,7 @@ final class Settings
                     return '[]';
                 }
             }
+            $entry['public'] = ($row['public'] ?? '') === '1';
             $locations[] = $entry;
         }
 

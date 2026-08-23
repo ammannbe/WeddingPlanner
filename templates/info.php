@@ -6,10 +6,10 @@
 
 <section class="timeline reveal-group">
     <?php foreach ($locations as $location): ?>
-        <article class="timeline-item">
+        <article class="timeline-item<?= ($location['public'] ?? true) === false ? ' is-internal' : '' ?>">
             <time><?= h($location['time'] ?? '') ?></time>
             <div>
-                <h2><?= h($location['title'] ?? '') ?></h2>
+                <h2><?= h($location['title'] ?? '') ?><?php if (($location['public'] ?? true) === false): ?> <span class="badge badge-role">Intern</span><?php endif; ?></h2>
                 <?php if (!empty($location['name']) || !empty($location['address'])): ?><p><?= h($location['name'] ?? '') ?><?= !empty($location['name']) && !empty($location['address']) ? '<br>' : '' ?><?= h($location['address'] ?? '') ?></p><?php endif; ?>
                 <?php if (!empty($location['map_url'])): ?><a class="text-link" href="<?= h($location['map_url']) ?>" target="_blank" rel="noopener noreferrer">In Karten öffnen →</a><?php endif; ?>
             </div>

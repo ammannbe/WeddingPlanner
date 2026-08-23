@@ -13,7 +13,10 @@ final class Auth
         }
 
         $statement = Database::connection()->prepare(
-            'SELECT id, display_name FROM guest_groups WHERE id = :id AND active = 1'
+            'SELECT gg.id, gg.display_name,
+                    EXISTS (SELECT 1 FROM guests g
+                            WHERE g.group_id = gg.id AND (g.is_toastmaster = 1 OR g.is_witness = 1)) AS is_privileged
+             FROM guest_groups gg WHERE gg.id = :id AND gg.active = 1'
         );
         $statement->execute(['id' => (int) $groupId]);
         $group = $statement->fetch();

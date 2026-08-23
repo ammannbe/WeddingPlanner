@@ -18,14 +18,18 @@
         <div class="person-rows" data-repeatable-list>
             <div class="person-row" data-repeatable-row>
                 <input type="text" name="guests[0][display_name]" maxlength="190" placeholder="Vor- und Nachname" required>
-                <label class="child-toggle"><input type="checkbox" name="guests[0][is_child]" value="1"> Kind</label>
+                <label class="role-toggle"><input type="checkbox" name="guests[0][is_child]" value="1"> Kind</label>
+                <label class="role-toggle"><input type="checkbox" name="guests[0][is_toastmaster]" value="1"> Tafelmajor</label>
+                <label class="role-toggle"><input type="checkbox" name="guests[0][is_witness]" value="1"> Trauzeuge/-zeugin</label>
                 <button class="icon-button" type="button" data-repeatable-remove aria-label="Person entfernen">×</button>
             </div>
         </div>
         <template data-repeatable-template>
             <div class="person-row" data-repeatable-row>
                 <input type="text" name="guests[__index__][display_name]" maxlength="190" placeholder="Vor- und Nachname">
-                <label class="child-toggle"><input type="checkbox" name="guests[__index__][is_child]" value="1"> Kind</label>
+                <label class="role-toggle"><input type="checkbox" name="guests[__index__][is_child]" value="1"> Kind</label>
+                <label class="role-toggle"><input type="checkbox" name="guests[__index__][is_toastmaster]" value="1"> Tafelmajor</label>
+                <label class="role-toggle"><input type="checkbox" name="guests[__index__][is_witness]" value="1"> Trauzeuge/-zeugin</label>
                 <button class="icon-button" type="button" data-repeatable-remove aria-label="Person entfernen">×</button>
             </div>
         </template>
@@ -49,6 +53,12 @@
             </header>
             <p class="guest-members"><?= trim((string) ($group['member_names'] ?? '')) !== '' ? h((string) $group['member_names']) : 'Noch keine Personen' ?></p>
             <p class="guest-counts"><?= (int) $group['adult_count'] ?> Erwachsene<?php if ((int) $group['child_count'] > 0): ?> · <?= (int) $group['child_count'] ?> Kind<?= (int) $group['child_count'] === 1 ? '' : 'er' ?><?php endif; ?></p>
+            <?php if ((int) $group['toastmaster_count'] > 0 || (int) $group['witness_count'] > 0): ?>
+                <p class="role-badges">
+                    <?php if ((int) $group['toastmaster_count'] > 0): ?><span class="badge badge-role">Tafelmajor</span><?php endif; ?>
+                    <?php if ((int) $group['witness_count'] > 0): ?><span class="badge badge-role">Trauzeuge</span><?php endif; ?>
+                </p>
+            <?php endif; ?>
             <?php if (!$group['active']): ?><p class="field-hint">Deaktiviert – dieser Haushalt kann sich nicht anmelden.</p><?php endif; ?>
             <footer>
                 <a class="button button-secondary" href="/brautpaar/gaeste/<?= (int) $group['id'] ?>">Bearbeiten</a>

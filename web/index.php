@@ -52,8 +52,12 @@ try {
     }
 
     if ($path === '/infos' && request_method() === 'GET') {
-        Auth::requireGuest();
-        view('info', ['locations' => setting_json('locations_json')], 'Infos');
+        $group = Auth::requireGuest();
+        $maySeeAll = (int) ($group['is_privileged'] ?? 0) === 1;
+        view('info', [
+            'locations' => visibleLocations($maySeeAll),
+            'showsInternal' => $maySeeAll,
+        ], 'Infos');
         exit;
     }
 
@@ -306,7 +310,13 @@ try {
 
     if ($path === '/schnappschuesse' && request_method() === 'GET') {
         Auth::requireGuest();
-        view('snapshots', ['isReleased' => released('photos_release_at'), 'photos' => setting_json('photos_json')], 'Schnappschüsse');
+        $photosEndAt = setting_datetime('photos_release_end_at');
+        $photosExpired = $photosEndAt !== null && now_in_event_timezone() > $photosEndAt;
+        view('snapshots', [
+            'isReleased' => released('photos_release_at') && !$photosExpired,
+            'hasExpired' => $photosExpired,
+            'photos' => setting_json('photos_json'),
+        ], 'Schnappschüsse');
         exit;
     }
 
@@ -394,10 +404,29 @@ try {
         redirect('/brautpaar/dashboard');
     }
 
+    if ($path === '/brautpaar/programm' && request_method() === 'GET') {
+        Auth::requireAdmin();
+        view('admin_program', ['locations' => array_values(setting_json('locations_json'))], 'Programm und Orte');
+        exit;
+    }
+
+    if ($path === '/brautpaar/programm' && request_method() === 'POST') {
+        require_post();
+        Auth::requireAdmin();
+        $errors = [];
+        $encoded = Settings::encodeLocations($_POST['locations'] ?? [], $errors);
+        if ($errors !== []) {
+            flash('error', implode(' ', array_unique($errors)));
+            redirect('/brautpaar/programm');
+        }
+        set_content_setting('locations_json', $encoded);
+        flash('success', 'Das Programm wurde gespeichert.');
+        redirect('/brautpaar/programm');
+    }
+
     if ($path === '/brautpaar/einstellungen' && request_method() === 'GET') {
         Auth::requireAdmin();
         view('admin_settings', [
-            'locations' => array_values(setting_json('locations_json')),
             'photos' => setting_json('photos_json'),
             'hasQr' => trim((string) setting('bank_qr_svg', '')) !== '',
         ], 'Einstellungen');
@@ -466,6 +495,8 @@ try {
             'SELECT gg.id, gg.display_name, gg.normalized_login, gg.active,
                     (SELECT COUNT(*) FROM guests g WHERE g.group_id = gg.id AND g.is_child = 0) AS adult_count,
                     (SELECT COUNT(*) FROM guests g WHERE g.group_id = gg.id AND g.is_child = 1) AS child_count,
+                    (SELECT COUNT(*) FROM guests g WHERE g.group_id = gg.id AND g.is_toastmaster = 1) AS toastmaster_count,
+                    (SELECT COUNT(*) FROM guests g WHERE g.group_id = gg.id AND g.is_witness = 1) AS witness_count,
                     (SELECT COUNT(*) FROM rsvp_submissions rs WHERE rs.group_id = gg.id) AS has_rsvp,
                     (SELECT GROUP_CONCAT(g.display_name ORDER BY g.sort_order SEPARATOR ", ")
                      FROM guests g WHERE g.group_id = gg.id) AS member_names
@@ -490,7 +521,8 @@ try {
             redirect('/brautpaar/gaeste');
         }
         $members = Database::connection()->prepare(
-            'SELECT id, display_name, is_child, sort_order FROM guests WHERE group_id = :group_id ORDER BY sort_order, id'
+            'SELECT id, display_name, is_child, is_toastmaster, is_witness, sort_order
+             FROM guests WHERE group_id = :group_id ORDER BY sort_order, id'
         );
         $members->execute(['group_id' => (int) $group['id']]);
         $rsvp = Database::connection()->prepare('SELECT id FROM rsvp_submissions WHERE group_id = :group_id');
@@ -534,16 +566,11 @@ try {
             ]);
             $groupId = (int) $pdo->lastInsertId();
             $insertGuest = $pdo->prepare(
-                'INSERT INTO guests (group_id, display_name, is_child, sort_order)
-                 VALUES (:group_id, :display_name, :is_child, :sort_order)'
+                'INSERT INTO guests (group_id, display_name, is_child, is_toastmaster, is_witness, sort_order)
+                 VALUES (:group_id, :display_name, :is_child, :is_toastmaster, :is_witness, :sort_order)'
             );
             foreach ($people as $index => $person) {
-                $insertGuest->execute([
-                    'group_id' => $groupId,
-                    'display_name' => $person['display_name'],
-                    'is_child' => $person['is_child'],
-                    'sort_order' => $index + 1,
-                ]);
+                $insertGuest->execute($person + ['group_id' => $groupId, 'sort_order' => $index + 1]);
             }
             $pdo->commit();
             flash('success', 'Der Haushalt wurde angelegt.');
@@ -587,7 +614,8 @@ try {
 
             $keptIds = [];
             $rename = $pdo->prepare(
-                'UPDATE guests SET display_name = :display_name, is_child = :is_child
+                'UPDATE guests SET display_name = :display_name, is_child = :is_child,
+                        is_toastmaster = :is_toastmaster, is_witness = :is_witness
                  WHERE id = :id AND group_id = :group_id'
             );
             foreach ((array) ($_POST['members'] ?? []) as $memberId => $member) {
@@ -601,12 +629,9 @@ try {
                     flash('error', 'Personennamen dürfen nicht leer und höchstens 190 Zeichen lang sein.');
                     redirect('/brautpaar/gaeste/' . $groupId);
                 }
-                $rename->execute([
-                    'display_name' => $name,
-                    'is_child' => ($member['is_child'] ?? '') === '1' ? 1 : 0,
-                    'id' => $memberId,
-                    'group_id' => $groupId,
-                ]);
+                $rename->execute(
+                    ['display_name' => $name, 'id' => $memberId, 'group_id' => $groupId] + guestRoleFlags($member)
+                );
                 $keptIds[] = $memberId;
             }
 
@@ -635,16 +660,11 @@ try {
                 $next->execute(['group_id' => $groupId]);
                 $sortOrder = (int) $next->fetchColumn();
                 $addGuest = $pdo->prepare(
-                    'INSERT INTO guests (group_id, display_name, is_child, sort_order)
-                     VALUES (:group_id, :display_name, :is_child, :sort_order)'
+                    'INSERT INTO guests (group_id, display_name, is_child, is_toastmaster, is_witness, sort_order)
+                     VALUES (:group_id, :display_name, :is_child, :is_toastmaster, :is_witness, :sort_order)'
                 );
                 foreach ($newPeople as $person) {
-                    $addGuest->execute([
-                        'group_id' => $groupId,
-                        'display_name' => $person['display_name'],
-                        'is_child' => $person['is_child'],
-                        'sort_order' => ++$sortOrder,
-                    ]);
+                    $addGuest->execute($person + ['group_id' => $groupId, 'sort_order' => ++$sortOrder]);
                 }
             }
 
@@ -919,9 +939,26 @@ function fetchGuestGroup(int $groupId): ?array
 }
 
 /**
+ * Programmpunkte ohne Freigabe sehen nur Brautpaar, Tafelmajor und Trauzeugen.
+ *
+ * @return array<int, array<string, mixed>>
+ */
+function visibleLocations(bool $includeInternal): array
+{
+    $locations = array_values(setting_json('locations_json'));
+    if ($includeInternal) {
+        return $locations;
+    }
+    return array_values(array_filter(
+        $locations,
+        static fn(array $location): bool => ($location['public'] ?? true) !== false
+    ));
+}
+
+/**
  * Normalisiert die Personeneingaben eines Formulars; null signalisiert einen zu langen Namen.
  *
- * @return array<int, array{display_name:string, is_child:int}>|null
+ * @return array<int, array{display_name:string, is_child:int, is_toastmaster:int, is_witness:int}>|null
  */
 function collectGuestPeople(mixed $rows): ?array
 {
@@ -937,9 +974,22 @@ function collectGuestPeople(mixed $rows): ?array
         if (text_length($name) > 190) {
             return null;
         }
-        $people[] = ['display_name' => $name, 'is_child' => ($entry['is_child'] ?? '') === '1' ? 1 : 0];
+        $people[] = ['display_name' => $name] + guestRoleFlags($entry);
     }
     return $people;
+}
+
+/**
+ * @param array<string, mixed> $entry
+ * @return array{is_child:int, is_toastmaster:int, is_witness:int}
+ */
+function guestRoleFlags(array $entry): array
+{
+    return [
+        'is_child' => ($entry['is_child'] ?? '') === '1' ? 1 : 0,
+        'is_toastmaster' => ($entry['is_toastmaster'] ?? '') === '1' ? 1 : 0,
+        'is_witness' => ($entry['is_witness'] ?? '') === '1' ? 1 : 0,
+    ];
 }
 
 /**

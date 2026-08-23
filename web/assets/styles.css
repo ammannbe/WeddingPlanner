@@ -343,8 +343,8 @@ th { background: var(--paper-deep); font-size: .7rem; letter-spacing: .08em; tex
 .person-rows { display: grid; gap: .5rem; }
 .person-row { display: flex; gap: .5rem; align-items: center; }
 .person-row input[type='text'] { flex: 1; min-width: 0; }
-.child-toggle { display: flex; flex: 0 0 auto; gap: .35rem; align-items: center; color: var(--ink-soft); font-size: .8rem; white-space: nowrap; cursor: pointer; }
-.child-toggle input { flex: 0 0 auto; width: 16px; height: 16px; margin: 0; accent-color: var(--gold); }
+.role-toggle { display: flex; flex: 0 0 auto; gap: .35rem; align-items: center; color: var(--ink-soft); font-size: .8rem; white-space: nowrap; cursor: pointer; }
+.role-toggle input { flex: 0 0 auto; width: 16px; height: 16px; margin: 0; accent-color: var(--gold); }
 .delete-action { margin-left: auto; }
 .icon-button { flex: 0 0 auto; width: 32px; height: 32px; border: 1px solid rgba(94, 70, 54, .2); border-radius: 50%; color: var(--ink-soft); background: transparent; font-size: 1.05rem; line-height: 1; cursor: pointer; }
 .icon-button:hover { color: var(--danger); border-color: var(--danger); }
@@ -376,6 +376,10 @@ th { background: var(--paper-deep); font-size: .7rem; letter-spacing: .08em; tex
 .badge { flex: 0 0 auto; padding: .2rem .6rem; border-radius: 999px; font-size: .68rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
 .badge-success { color: #365640; background: #dcebdd; }
 .badge-muted { color: var(--ink-soft); background: rgba(94, 70, 54, .1); }
+.badge-role { color: #6b4b12; background: rgba(242, 199, 106, .3); }
+.role-badges { display: flex; flex-wrap: wrap; gap: .35rem; margin: 0; }
+.timeline-item.is-internal { opacity: .85; }
+.timeline-item.is-internal h2 { display: flex; flex-wrap: wrap; gap: .5rem; align-items: baseline; }
 .message-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; }
 .message-card { padding: 1.7rem; border-radius: var(--radius); background: rgba(255, 253, 250, .87); box-shadow: 0 9px 30px rgba(77, 57, 42, .08); }
 .message-card.is-hidden { opacity: .4; }

@@ -17,6 +17,8 @@ CREATE TABLE IF NOT EXISTS guests (
     group_id INT UNSIGNED NOT NULL,
     display_name VARCHAR(190) NOT NULL,
     is_child TINYINT(1) NOT NULL DEFAULT 0,
+    is_toastmaster TINYINT(1) NOT NULL DEFAULT 0,
+    is_witness TINYINT(1) NOT NULL DEFAULT 0,
     sort_order TINYINT UNSIGNED NOT NULL DEFAULT 1,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     UNIQUE KEY guests_group_order (group_id, sort_order),

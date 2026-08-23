@@ -12,6 +12,7 @@ INSERT INTO content_settings (setting_key, setting_value) VALUES
 ('wedding_at', ''),
 ('rsvp_closes_at', ''),
 ('photos_release_at', ''),
+('photos_release_end_at', ''),
 ('wall_release_at', ''),
 ('menu_release_at', ''),
 ('change_contact', ''),

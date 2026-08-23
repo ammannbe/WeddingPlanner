@@ -56,42 +56,9 @@ $renderField = static function (array $field) use ($datetimeValue): void {
         </div>
     </fieldset>
 
-    <fieldset class="settings-group" data-repeatable="locations">
-        <legend><?= h($groups['locations']) ?></legend>
-        <p class="group-hint">Zeitpunkt, Titel, Ort, Adresse und optional ein Kartenlink. Leere Einträge werden beim Speichern verworfen.</p>
-        <div data-repeatable-list>
-            <?php foreach ($locations as $index => $location): ?>
-                <div class="repeatable-row" data-repeatable-row>
-                    <div class="field-grid">
-                        <label class="field"><span class="field-label">Zeit</span><input type="text" name="locations[<?= (int) $index ?>][time]" maxlength="300" value="<?= h($location['time'] ?? '') ?>"></label>
-                        <label class="field"><span class="field-label">Titel</span><input type="text" name="locations[<?= (int) $index ?>][title]" maxlength="300" value="<?= h($location['title'] ?? '') ?>"></label>
-                        <label class="field"><span class="field-label">Ort</span><input type="text" name="locations[<?= (int) $index ?>][name]" maxlength="300" value="<?= h($location['name'] ?? '') ?>"></label>
-                        <label class="field"><span class="field-label">Adresse</span><input type="text" name="locations[<?= (int) $index ?>][address]" maxlength="300" value="<?= h($location['address'] ?? '') ?>"></label>
-                        <label class="field field-wide"><span class="field-label">Kartenlink</span><input type="url" name="locations[<?= (int) $index ?>][map_url]" maxlength="300" value="<?= h($location['map_url'] ?? '') ?>"></label>
-                    </div>
-                    <button class="link-button danger" type="button" data-repeatable-remove>Entfernen</button>
-                </div>
-            <?php endforeach; ?>
-        </div>
-        <template data-repeatable-template>
-            <div class="repeatable-row" data-repeatable-row>
-                <div class="field-grid">
-                    <label class="field"><span class="field-label">Zeit</span><input type="text" name="locations[__index__][time]" maxlength="300"></label>
-                    <label class="field"><span class="field-label">Titel</span><input type="text" name="locations[__index__][title]" maxlength="300"></label>
-                    <label class="field"><span class="field-label">Ort</span><input type="text" name="locations[__index__][name]" maxlength="300"></label>
-                    <label class="field"><span class="field-label">Adresse</span><input type="text" name="locations[__index__][address]" maxlength="300"></label>
-                    <label class="field field-wide"><span class="field-label">Kartenlink</span><input type="url" name="locations[__index__][map_url]" maxlength="300"></label>
-                </div>
-                <button class="link-button danger" type="button" data-repeatable-remove>Entfernen</button>
-            </div>
-        </template>
-        <p class="empty-hint" data-repeatable-empty<?= $locations ? ' hidden' : '' ?>>Noch keine Programmpunkte erfasst.</p>
-        <button class="button button-secondary" type="button" data-repeatable-add>Programmpunkt hinzufügen</button>
-    </fieldset>
-
     <fieldset class="settings-group">
         <legend><?= h($groups['photos']) ?></legend>
-        <p class="group-hint">Links zum Foto-Album. Die Felder „verfügbar bis“ sind freier Text und erscheinen als Hinweis.</p>
+        <p class="group-hint">Links zum Foto-Album. Der Zeitraum wird unter „Termine und Freigaben“ gesteuert.</p>
         <div class="field-grid">
             <?php foreach (Settings::photoFields() as $field => $definition): ?>
                 <label class="field">
