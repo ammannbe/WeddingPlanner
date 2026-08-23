@@ -23,9 +23,11 @@ final class Settings
             'wedding_at' => ['label' => 'Hochzeitstermin', 'group' => 'dates', 'type' => 'datetime'],
             'rsvp_closes_at' => ['label' => 'Anmeldeschluss', 'group' => 'dates', 'type' => 'datetime'],
             'menu_release_at' => ['label' => 'Freigabe Menü', 'group' => 'dates', 'type' => 'datetime'],
-            'photos_release_at' => ['label' => 'Freigabe Schnappschüsse', 'group' => 'dates', 'type' => 'datetime'],
-            'photos_release_end_at' => ['label' => 'Freigabe-Ende Schnappschüsse', 'group' => 'dates', 'type' => 'datetime', 'hint' => 'Danach sind Upload und Download nicht mehr erreichbar. Leer bedeutet: unbegrenzt.'],
             'wall_release_at' => ['label' => 'Freigabe Pinnwand', 'group' => 'dates', 'type' => 'datetime'],
+            'photos_release_at' => ['label' => 'Freigabe Schnappschüsse Upload', 'group' => 'dates', 'type' => 'datetime'],
+            'photos_download_release_at' => ['label' => 'Freigabe Schnappschüsse Download', 'group' => 'dates', 'type' => 'datetime'],
+            'photos_release_end_at' => ['label' => 'Freigabe-Ende Schnappschüsse Upload', 'group' => 'dates', 'type' => 'datetime', 'hint' => 'Leer bedeutet: unbegrenzt.'],
+            'photos_download_release_end_at' => ['label' => 'Freigabe-Ende Schnappschüsse Download', 'group' => 'dates', 'type' => 'datetime', 'hint' => 'Leer bedeutet: unbegrenzt.'],
 
             'photos_json' => ['label' => 'Fotolinks', 'group' => 'photos', 'type' => 'photos'],
 

@@ -291,7 +291,9 @@ try {
     }
 
     if ($path === '/bank-qr.svg' && request_method() === 'GET') {
-        Auth::requireGuest();
+        if (!Auth::isAdmin()) {
+            Auth::requireGuest();
+        }
         $svg = trim((string) setting('bank_qr_svg', ''));
         if ($svg === '' || !str_starts_with($svg, '<svg')) {
             http_response_code(404);
@@ -327,11 +329,9 @@ try {
 
     if ($path === '/schnappschuesse' && request_method() === 'GET') {
         Auth::requireGuest();
-        $photosEndAt = setting_datetime('photos_release_end_at');
-        $photosExpired = $photosEndAt !== null && now_in_event_timezone() > $photosEndAt;
         view('snapshots', [
-            'isReleased' => released('photos_release_at') && !$photosExpired,
-            'hasExpired' => $photosExpired,
+            'uploadWindow' => release_window('photos_release_at', 'photos_release_end_at'),
+            'downloadWindow' => release_window('photos_download_release_at', 'photos_download_release_end_at'),
             'photos' => setting_json('photos_json'),
         ], 'Schnappschüsse');
         exit;
@@ -423,7 +423,12 @@ try {
 
     if ($path === '/brautpaar/programm' && request_method() === 'GET') {
         Auth::requireAdmin();
-        view('admin_program', ['locations' => array_values(setting_json('locations_json'))], 'Programm und Orte');
+        $locations = array_values(setting_json('locations_json'));
+        view('admin_program', [
+            'locations' => $locations,
+            'guestLocations' => visibleLocations(false),
+            'allLocations' => $locations,
+        ], 'Programm und Orte');
         exit;
     }
 
@@ -526,6 +531,23 @@ try {
         savePlanningTasks((array) ($_POST['tasks'] ?? []), true);
         flash('success', 'Die Planung wurde gespeichert.');
         redirect('/brautpaar/planung');
+    }
+
+    if ($path === '/brautpaar/einstellungen/qr-rechnung' && request_method() === 'POST') {
+        require_post();
+        Auth::requireAdmin();
+        $result = SwissQrBill::svg(
+            (string) setting('bank_iban', ''),
+            (string) setting('bank_account_holders', ''),
+            (string) setting('bank_address', '')
+        );
+        if (isset($result['error'])) {
+            flash('error', $result['error']);
+            redirect('/brautpaar/einstellungen');
+        }
+        set_content_setting('bank_qr_svg', $result['svg']);
+        flash('success', 'Die QR-Rechnung wurde erzeugt.');
+        redirect('/brautpaar/einstellungen');
     }
 
     if ($path === '/brautpaar/einstellungen' && request_method() === 'GET') {

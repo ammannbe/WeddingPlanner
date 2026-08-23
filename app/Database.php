@@ -57,6 +57,7 @@ final class Database
             self::migrateGuestChildFlag();
             self::migrateGuestRoles();
             self::migratePlanning();
+            self::migratePhotoWindows();
             return;
         }
 
@@ -75,6 +76,42 @@ final class Database
         self::migrateGuestChildFlag();
         self::migrateGuestRoles();
         self::migratePlanning();
+        self::migratePhotoWindows();
+    }
+
+    /**
+     * Der Download bekommt ein eigenes Zeitfenster und übernimmt dabei die bisherigen Werte.
+     */
+    private static function migratePhotoWindows(): void
+    {
+        $pdo = self::connection();
+        $migrationVersion = hash('sha256', 'photo-download-window-v1');
+        $migrationCheck = $pdo->prepare('SELECT version FROM schema_migrations WHERE version = :version');
+        $migrationCheck->execute(['version' => $migrationVersion]);
+        if ($migrationCheck->fetchColumn() !== false) {
+            return;
+        }
+
+        $read = $pdo->prepare('SELECT setting_value FROM content_settings WHERE setting_key = :setting_key');
+        $copy = $pdo->prepare(
+            'INSERT INTO content_settings (setting_key, setting_value) VALUES (:setting_key, :setting_value)
+             ON DUPLICATE KEY UPDATE
+                setting_value = IF(TRIM(COALESCE(content_settings.setting_value, "")) = "",
+                                   VALUES(setting_value), content_settings.setting_value)'
+        );
+        foreach ([
+            'photos_download_release_at' => 'photos_release_at',
+            'photos_download_release_end_at' => 'photos_release_end_at',
+        ] as $target => $source) {
+            $read->execute(['setting_key' => $source]);
+            $value = $read->fetchColumn();
+            if ($value !== false) {
+                $copy->execute(['setting_key' => $target, 'setting_value' => $value]);
+            }
+        }
+
+        $insert = $pdo->prepare('INSERT IGNORE INTO schema_migrations (version) VALUES (:version)');
+        $insert->execute(['version' => $migrationVersion]);
     }
 
     private static function migratePlanning(): void
@@ -224,7 +261,9 @@ final class Database
         if ($legacyHash !== '') {
             $seed = $pdo->prepare(
                 'INSERT INTO content_settings (setting_key, setting_value) VALUES (:setting_key, :setting_value)
-                 ON DUPLICATE KEY UPDATE setting_value = IF(TRIM(COALESCE(setting_value, "")) = "", VALUES(setting_value), setting_value)'
+                 ON DUPLICATE KEY UPDATE
+                    setting_value = IF(TRIM(COALESCE(content_settings.setting_value, "")) = "",
+                                       VALUES(setting_value), content_settings.setting_value)'
             );
             $seed->execute(['setting_key' => Settings::PASSWORD_KEY, 'setting_value' => $legacyHash]);
         }

@@ -62,3 +62,25 @@
         <button class="button button-primary" type="submit">Programm speichern</button>
     </div>
 </form>
+
+<?php if ($allLocations): ?>
+    <section class="page-heading reveal-up">
+        <h2>Vorschau</h2>
+        <p>So sehen die Gäste das Programm. Interne Punkte sind markiert und für normale Gäste unsichtbar.</p>
+    </section>
+
+    <section class="timeline reveal-group">
+        <?php foreach ($allLocations as $location): ?>
+            <?php $isInternal = ($location['public'] ?? true) === false; ?>
+            <article class="timeline-item<?= $isInternal ? ' is-internal' : '' ?>">
+                <time><?= h($location['time'] ?? '') ?></time>
+                <div>
+                    <h2><?= h($location['title'] ?? '') ?><?php if ($isInternal): ?> <span class="badge badge-role">Intern</span><?php endif; ?></h2>
+                    <?php if (!empty($location['name']) || !empty($location['address'])): ?><p><?= h($location['name'] ?? '') ?><?= !empty($location['name']) && !empty($location['address']) ? '<br>' : '' ?><?= h($location['address'] ?? '') ?></p><?php endif; ?>
+                    <?php if (!empty($location['map_url'])): ?><a class="text-link" href="<?= h($location['map_url']) ?>" target="_blank" rel="noopener noreferrer">In Karten öffnen →</a><?php endif; ?>
+                </div>
+            </article>
+        <?php endforeach; ?>
+    </section>
+    <p class="empty-hint reveal-up"><?= count($guestLocations) ?> von <?= count($allLocations) ?> Punkten sind für alle Gäste sichtbar.</p>
+<?php endif; ?>

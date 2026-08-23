@@ -106,6 +106,18 @@ function released(string $settingKey): bool
     return $releaseAt !== null && now_in_event_timezone() >= $releaseAt;
 }
 
+/**
+ * Zustand eines Zeitfensters: 'pending' vor der Freigabe, 'open', 'expired' danach.
+ */
+function release_window(string $startKey, string $endKey): string
+{
+    $endAt = setting_datetime($endKey);
+    if ($endAt !== null && now_in_event_timezone() > $endAt) {
+        return 'expired';
+    }
+    return released($startKey) ? 'open' : 'pending';
+}
+
 function format_event_date(?DateTimeImmutable $dateTime, bool $withTime = false): string
 {
     if ($dateTime === null) {

@@ -74,22 +74,42 @@ $renderField = static function (array $field) use ($datetimeValue): void {
         <legend><?= h($groups['bank']) ?></legend>
         <div class="field-grid">
             <?php foreach (Settings::definitionsForGroup('bank') as $field) { $renderField($field); } ?>
-        </div>
-        <label class="field">
-            <span class="field-label">QR-Grafik (SVG)</span>
-            <input type="file" name="bank_qr_svg" accept="image/svg+xml,.svg">
-            <span class="field-hint">QR-Rechnung extern erstellen und hier als SVG hochladen (maximal 200 KB). Skripte und externe Referenzen werden abgewiesen.</span>
-        </label>
-        <?php if ($hasQr): ?>
-            <p class="qr-status">Eine QR-Grafik ist hinterlegt.</p>
-            <label class="checkbox-row">
-                <input type="checkbox" name="remove_bank_qr" value="1">
-                <span>Hinterlegte QR-Grafik entfernen</span>
+
+            <label class="field">
+                <span class="field-label">QR-Grafik (SVG)</span>
+                <input type="file" name="bank_qr_svg" accept="image/svg+xml,.svg">
+                <span class="field-hint">Eigene Grafik hochladen (maximal 200 KB). Skripte und externe Referenzen werden abgewiesen.</span>
             </label>
-        <?php endif; ?>
+            <?php if ($hasQr): ?>
+                <label class="checkbox-row">
+                    <input type="checkbox" name="remove_bank_qr" value="1">
+                    <span>Hinterlegte QR-Grafik entfernen</span>
+                </label>
+            <?php endif; ?>
+        </div>
+    </fieldset>
+
+    <fieldset class="settings-group">
+        <legend>QR-Rechnung</legend>
+        <p class="group-hint">Erzeugt eine Schweizer QR-Rechnung ohne Betrag und ohne Referenz aus IBAN, Kontoinhaber und Adresse. Die Adresse braucht eine Zeile mit Strasse und eine Zeile mit Postleitzahl und Ort. Speichert die Bankangaben zuerst. Eine QR-IBAN funktioniert hier nicht, dafür braucht es die normale IBAN eures Kontos.</p>
+        <div class="qr-preview">
+            <?php if ($hasQr): ?>
+                <img src="/bank-qr.svg" width="180" height="180" alt="Hinterlegte QR-Grafik">
+            <?php else: ?>
+                <p class="empty-hint">Noch keine QR-Grafik hinterlegt.</p>
+            <?php endif; ?>
+        </div>
+        <div class="form-actions">
+            <button class="button button-secondary" type="submit" form="generate-qr">QR-Rechnung erzeugen</button>
+        </div>
     </fieldset>
 
     <div class="form-actions">
         <button class="button button-primary" type="submit">Einstellungen speichern</button>
     </div>
+</form>
+
+<form id="generate-qr" action="/brautpaar/einstellungen/qr-rechnung" method="post" hidden
+      data-confirm="QR-Rechnung aus den gespeicherten Bankangaben erzeugen? Eine bereits hinterlegte Grafik wird ersetzt.">
+    <input type="hidden" name="_csrf" value="<?= h(Csrf::token()) ?>">
 </form>

@@ -24,6 +24,7 @@ const expected = [
   'templates/admin_settings.php', 'templates/admin_guests.php',
   'templates/admin_guest_detail.php', 'templates/admin_program.php', 'app/Settings.php',
   'templates/admin_planning.php', 'templates/planning.php', 'app/Planning.php',
+  'app/QrCode.php', 'app/SwissQrBill.php',
   'web/assets/fonts/allura-latin-400-normal.woff2',
   'web/assets/fonts/cormorant-garamond-latin-400-normal.woff2',
   'web/assets/fonts/inter-latin-400-normal.woff2',
@@ -67,6 +68,7 @@ assert(!schema.includes('privacy_purges'), 'Die automatische Datenlöschung wurd
 assert(schema.includes('CREATE TABLE IF NOT EXISTS planning_phases'), 'Planungsabschnitte fehlen im Schema');
 assert(schema.includes('CREATE TABLE IF NOT EXISTS planning_tasks'), 'Planungsaufgaben fehlen im Schema');
 assert(index.includes('requirePlanningHelper'), 'Die Planung ist nicht gegen normale Gäste geschützt');
+assert(phpSource.includes('photos_download_release_at'), 'Eigenes Zeitfenster für den Fotodownload fehlt');
 assert(schema.includes('reservation_limit SMALLINT UNSIGNED NULL'), 'Optionale Reservationsanzahl fehlt im Schema');
 assert(schema.includes('UNIQUE KEY wishlist_item_group_unique (item_id, group_id)'), 'Mehrfachreservationen pro Wunsch fehlen');
 
