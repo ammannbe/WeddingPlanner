@@ -83,6 +83,53 @@
     });
   });
 
+  /** Die gespeicherte Reihenfolge ergibt sich allein aus der DOM-Reihenfolge der Zeilen. */
+  function enableRowSorting(list) {
+    let dragged = null;
+
+    const move = (row, offset) => {
+      const rows = [...list.querySelectorAll('[data-repeatable-row]')];
+      const target = rows.indexOf(row) + offset;
+      if (target < 0 || target >= rows.length) return;
+      if (offset < 0) rows[target].before(row); else rows[target].after(row);
+      row.querySelector('[data-repeatable-move]')?.focus();
+    };
+
+    list.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-repeatable-move]');
+      const row = button?.closest('[data-repeatable-row]');
+      if (row) move(row, button.dataset.repeatableMove === 'up' ? -1 : 1);
+    });
+
+    list.addEventListener('dragstart', (event) => {
+      const handle = event.target.closest('[data-repeatable-handle]');
+      dragged = handle?.closest('[data-repeatable-row]') || null;
+      if (!dragged) {
+        event.preventDefault();
+        return;
+      }
+      dragged.classList.add('is-dragging');
+      event.dataTransfer.effectAllowed = 'move';
+      event.dataTransfer.setData('text/plain', '');
+    });
+
+    list.addEventListener('dragover', (event) => {
+      if (!dragged) return;
+      event.preventDefault();
+      const over = event.target.closest('[data-repeatable-row]');
+      if (!over || over === dragged) return;
+      const box = over.getBoundingClientRect();
+      const after = event.clientY > box.top + box.height / 2;
+      if (after) over.after(dragged); else over.before(dragged);
+    });
+
+    list.addEventListener('drop', (event) => event.preventDefault());
+    list.addEventListener('dragend', () => {
+      dragged?.classList.remove('is-dragging');
+      dragged = null;
+    });
+  }
+
   document.querySelectorAll('[data-repeatable]').forEach((container) => {
     const list = container.querySelector('[data-repeatable-list]');
     const template = container.querySelector('[data-repeatable-template]');
@@ -121,6 +168,8 @@
       row.remove();
       syncEmpty();
     });
+
+    if (container.hasAttribute('data-repeatable-sortable')) enableRowSorting(list);
 
     syncEmpty();
   });

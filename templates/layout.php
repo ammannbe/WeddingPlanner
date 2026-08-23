@@ -18,8 +18,8 @@ $fullTitle = $pageTitle !== '' ? $pageTitle . ' · ' . $siteName : $siteName . (
     <meta name="theme-color" content="#f7f2e9">
     <meta name="description" content="<?= h($siteName . ($eventDate !== '' ? ' · ' . $eventDate : '')) ?>">
     <title><?= h($fullTitle) ?></title>
-    <link rel="stylesheet" href="/assets/styles.css?v=10">
-    <script src="/assets/app.js?v=10" defer></script>
+    <link rel="stylesheet" href="/assets/styles.css?v=11">
+    <script src="/assets/app.js?v=11" defer></script>
 </head>
 <body class="<?= $isAdmin ? 'admin-context' : '' ?>">
 <a class="skip-link" href="#main">Zum Inhalt springen</a>

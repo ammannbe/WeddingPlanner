@@ -340,6 +340,11 @@ th { background: var(--paper-deep); font-size: .7rem; letter-spacing: .08em; tex
 
 .repeatable-row { position: relative; margin-bottom: .7rem; padding: .9rem 1rem; border: 1px solid rgba(94, 70, 54, .12); border-radius: 12px; background: rgba(255, 253, 250, .6); }
 .repeatable-row > .link-button { margin-top: .6rem; }
+.repeatable-row.is-dragging { opacity: .45; border-style: dashed; }
+.row-sort { display: flex; gap: .3rem; align-items: center; margin-bottom: .6rem; }
+.row-sort .icon-button { width: 26px; height: 26px; font-size: .8rem; }
+.sort-grip { padding: .1rem .35rem; color: var(--ink-soft); font-size: 1.1rem; line-height: 1; cursor: grab; user-select: none; }
+.sort-grip:active { cursor: grabbing; }
 .person-rows { display: grid; gap: .5rem; }
 .person-row { display: flex; gap: .5rem; align-items: center; }
 .person-row input[type='text'] { flex: 1; min-width: 0; }
