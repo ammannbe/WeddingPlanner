@@ -528,16 +528,114 @@ try {
     if ($path === '/brautpaar/planung/speichern' && request_method() === 'POST') {
         require_post();
         Auth::requireAdmin();
-        $taskId = (int) filter_var($_POST['only_task_id'] ?? 0, FILTER_VALIDATE_INT);
-        $tasks = (array) ($_POST['tasks'] ?? []);
-        if ($taskId > 0) {
-            savePlanningTasks(array_intersect_key($tasks, [$taskId => null]), false, '/brautpaar/planung', true);
-            flash('success', 'Die Aufgabe wurde gespeichert.');
-            redirect('/brautpaar/planung');
-        }
-        savePlanningTasks($tasks, true);
+        savePlanningTasks((array) ($_POST['tasks'] ?? []), true);
         flash('success', 'Die Planung wurde gespeichert.');
         redirect('/brautpaar/planung');
+    }
+
+    // Einzelne Aufgaben und Abschnitte speichern ohne Seitenwechsel; Antwort als JSON für das Skript.
+    if ($path === '/brautpaar/planung/aufgabe' && request_method() === 'POST') {
+        require_post();
+        Auth::requireAdmin();
+        header('Content-Type: application/json; charset=utf-8');
+
+        $taskId = (int) filter_var($_POST['task_id'] ?? 0, FILTER_VALIDATE_INT);
+        if ($taskId <= 0 || !Planning::taskExists($taskId)) {
+            http_response_code(404);
+            echo json_encode(['error' => 'Die Aufgabe wurde nicht gefunden.']);
+            exit;
+        }
+
+        if (array_key_exists('title', $_POST)) {
+            $title = trim((string) $_POST['title']);
+            if ($title === '' || text_length($title) > 190) {
+                http_response_code(422);
+                echo json_encode(['error' => 'Aufgaben brauchen eine Bezeichnung mit höchstens 190 Zeichen.']);
+                exit;
+            }
+            Planning::updateTaskTitle($taskId, $title);
+        }
+
+        if (array_key_exists('status', $_POST) || array_key_exists('note', $_POST)) {
+            $current = Planning::task($taskId);
+            $status = (string) ($_POST['status'] ?? $current['status'] ?? 'todo');
+            $note = trim((string) ($_POST['note'] ?? $current['note'] ?? ''));
+            if (text_length($note) > 2000) {
+                http_response_code(422);
+                echo json_encode(['error' => 'Die Notiz ist zu lang (maximal 2000 Zeichen).']);
+                exit;
+            }
+            if (!Planning::updateProgress($taskId, $status, $note)) {
+                http_response_code(422);
+                echo json_encode(['error' => 'Der Status ist ungültig.']);
+                exit;
+            }
+        }
+
+        echo json_encode(['ok' => true, 'status' => Planning::task($taskId)['status'] ?? 'todo']);
+        exit;
+    }
+
+    if ($path === '/brautpaar/planung/abschnitt' && request_method() === 'POST') {
+        require_post();
+        Auth::requireAdmin();
+        header('Content-Type: application/json; charset=utf-8');
+
+        $phaseId = (int) filter_var($_POST['phase_id'] ?? 0, FILTER_VALIDATE_INT);
+        if ($phaseId <= 0 || !Planning::phaseExists($phaseId)) {
+            http_response_code(404);
+            echo json_encode(['error' => 'Der Zeitabschnitt wurde nicht gefunden.']);
+            exit;
+        }
+
+        $title = trim((string) ($_POST['title'] ?? ''));
+        if ($title === '' || text_length($title) > 190) {
+            http_response_code(422);
+            echo json_encode(['error' => 'Zeitabschnitte brauchen eine Bezeichnung mit höchstens 190 Zeichen.']);
+            exit;
+        }
+        Planning::updatePhaseTitle($phaseId, $title);
+
+        echo json_encode(['ok' => true, 'title' => $title]);
+        exit;
+    }
+
+    if ($path === '/brautpaar/planung/aufgabe/anlegen' && request_method() === 'POST') {
+        require_post();
+        Auth::requireAdmin();
+        header('Content-Type: application/json; charset=utf-8');
+
+        $phaseId = (int) filter_var($_POST['phase_id'] ?? 0, FILTER_VALIDATE_INT);
+        if ($phaseId <= 0 || !Planning::phaseExists($phaseId)) {
+            http_response_code(404);
+            echo json_encode(['error' => 'Der Zeitabschnitt wurde nicht gefunden.']);
+            exit;
+        }
+
+        $title = trim((string) ($_POST['title'] ?? ''));
+        if ($title === '' || text_length($title) > 190) {
+            http_response_code(422);
+            echo json_encode(['error' => 'Aufgaben brauchen eine Bezeichnung mit höchstens 190 Zeichen.']);
+            exit;
+        }
+
+        $insert = Database::connection()->prepare(
+            'INSERT INTO planning_tasks (phase_id, title, sort_order) VALUES (:phase_id, :title, :sort_order)'
+        );
+        $insert->execute([
+            'phase_id' => $phaseId,
+            'title' => $title,
+            'sort_order' => Planning::nextTaskSortOrder($phaseId),
+        ]);
+
+        echo json_encode([
+            'ok' => true,
+            'id' => (int) Database::connection()->lastInsertId(),
+            'title' => $title,
+            'status' => 'todo',
+            'csrf' => Csrf::token(),
+        ]);
+        exit;
     }
 
     if ($path === '/brautpaar/packliste' && request_method() === 'GET') {
@@ -1220,10 +1318,10 @@ function requirePlanningHelper(): void
  *
  * @param array<int|string, mixed> $rows
  */
-function savePlanningTasks(array $rows, bool $applyOrder, ?string $redirectPath = null, bool $saveTitles = false): void
+function savePlanningTasks(array $rows, bool $applyOrder): void
 {
-    $redirectPath ??= $applyOrder ? '/brautpaar/planung' : '/planung';
-    $saveTitles = $saveTitles || $applyOrder;
+    $redirectPath = $applyOrder ? '/brautpaar/planung' : '/planung';
+    $saveTitles = $applyOrder;
     $pdo = Database::connection();
     $pdo->beginTransaction();
     try {

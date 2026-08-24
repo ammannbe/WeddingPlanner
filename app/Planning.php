@@ -96,6 +96,35 @@ final class Planning
         return $statement->fetchColumn() !== false;
     }
 
+    public static function taskExists(int $taskId): bool
+    {
+        $statement = Database::connection()->prepare('SELECT id FROM planning_tasks WHERE id = :id');
+        $statement->execute(['id' => $taskId]);
+        return $statement->fetchColumn() !== false;
+    }
+
+    public static function updateTaskTitle(int $taskId, string $title): void
+    {
+        $statement = Database::connection()->prepare('UPDATE planning_tasks SET title = :title WHERE id = :id');
+        $statement->execute(['title' => $title, 'id' => $taskId]);
+    }
+
+    public static function updatePhaseTitle(int $phaseId, string $title): void
+    {
+        $statement = Database::connection()->prepare('UPDATE planning_phases SET title = :title WHERE id = :id');
+        $statement->execute(['title' => $title, 'id' => $phaseId]);
+    }
+
+    /** @return array<string, mixed>|null */
+    public static function task(int $taskId): ?array
+    {
+        $statement = Database::connection()->prepare(
+            'SELECT id, phase_id, title, status, note FROM planning_tasks WHERE id = :id'
+        );
+        $statement->execute(['id' => $taskId]);
+        return $statement->fetch() ?: null;
+    }
+
     /** @return array<string, mixed>|null */
     public static function phase(int $phaseId): ?array
     {

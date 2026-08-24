@@ -401,7 +401,6 @@ th { background: var(--paper-deep); font-size: .7rem; letter-spacing: .08em; tex
 .planning-add { display: flex; gap: .5rem; align-items: center; margin-top: .8rem; }
 .planning-add input { flex: 1; min-width: 0; }
 .planning-add .button { min-height: 36px; padding: .4rem 1rem; font-size: .85rem; }
-.planning-task-save { flex: 0 0 auto; min-height: 34px; padding: .35rem .85rem; font-size: .8rem; }
 .planning-form { margin-bottom: 3rem; }
 
 .tab-bar { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: 1.2rem; border-bottom: 1px solid rgba(94, 70, 54, .14); }
@@ -414,6 +413,7 @@ th { background: var(--paper-deep); font-size: .7rem; letter-spacing: .08em; tex
 .packing-item-title { flex: 1 1 auto; min-width: 0; margin: 0; }
 .save-state { flex: 0 0 auto; min-width: 6.5rem; font-size: .75rem; text-align: right; }
 .planning-phase-head .save-state { margin-left: auto; }
+.planning-task .save-state { min-width: 5.5rem; }
 .save-state.is-pending { color: var(--ink-soft); }
 .save-state.is-done { color: var(--success); }
 .save-state.is-error { color: var(--danger); }

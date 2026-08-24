@@ -207,34 +207,39 @@
     });
   }
 
+  /** Speichert einen Teilbereich per fetch und meldet den Ausgang neben der Zeile. */
+  async function saveFragment(url, csrf, state, fields, onData) {
+    const body = new URLSearchParams({ _csrf: csrf, ...fields });
+    if (state) { state.textContent = 'Speichert …'; state.className = 'save-state is-pending'; }
+    try {
+      const response = await fetch(url, {
+        method: 'POST',
+        body,
+        headers: { 'X-Requested-With': 'fetch' },
+        credentials: 'same-origin',
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'Speichern fehlgeschlagen.');
+      onData?.(data);
+      if (state) { state.textContent = 'Gespeichert'; state.className = 'save-state is-done'; }
+      window.setTimeout(() => { if (state) state.textContent = ''; }, 1600);
+      return true;
+    } catch (error) {
+      if (state) { state.textContent = error.message; state.className = 'save-state is-error'; }
+      return false;
+    }
+  }
+
   const packingList = document.querySelector('[data-packing-list]');
   if (packingList) {
     const csrf = packingList.querySelector('input[name="_csrf"]')?.value || '';
     const packedOut = document.querySelector('[data-packing-packed]');
     const totalOut = document.querySelector('[data-packing-total]');
 
-    const save = async (url, state, fields) => {
-      const body = new URLSearchParams({ _csrf: csrf, ...fields });
-      if (state) { state.textContent = 'Speichert …'; state.className = 'save-state is-pending'; }
-      try {
-        const response = await fetch(url, {
-          method: 'POST',
-          body,
-          headers: { 'X-Requested-With': 'fetch' },
-          credentials: 'same-origin',
-        });
-        const data = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(data.error || 'Speichern fehlgeschlagen.');
-        if (packedOut && typeof data.packed === 'number') packedOut.textContent = String(data.packed);
-        if (totalOut && typeof data.total === 'number') totalOut.textContent = String(data.total);
-        if (state) { state.textContent = 'Gespeichert'; state.className = 'save-state is-done'; }
-        window.setTimeout(() => { if (state) state.textContent = ''; }, 1600);
-        return true;
-      } catch (error) {
-        if (state) { state.textContent = error.message; state.className = 'save-state is-error'; }
-        return false;
-      }
-    };
+    const save = (url, state, fields) => saveFragment(url, csrf, state, fields, (data) => {
+      if (packedOut && typeof data.packed === 'number') packedOut.textContent = String(data.packed);
+      if (totalOut && typeof data.total === 'number') totalOut.textContent = String(data.total);
+    });
 
     const saveItem = (row, fields) => save(
       '/brautpaar/packliste/eintrag',
@@ -282,6 +287,113 @@
       field.addEventListener('keydown', (event) => {
         if (event.key === 'Enter') { event.preventDefault(); field.blur(); }
       });
+    });
+  }
+
+  const planningList = document.querySelector('[data-planning-list]');
+  if (planningList) {
+    const csrf = planningList.querySelector('input[name="_csrf"]')?.value || '';
+    const taskTemplate = document.querySelector('[data-planning-task-template]');
+    const deleteTemplate = document.querySelector('[data-planning-delete-template]');
+
+    const stateOf = (element) => element.querySelector(':scope > [data-planning-state]')
+      || element.querySelector('.planning-phase-head > [data-planning-state]');
+
+    const saveTask = (row, fields) => saveFragment(
+      '/brautpaar/planung/aufgabe',
+      csrf,
+      stateOf(row),
+      { task_id: row.dataset.planningTask, ...fields },
+      (data) => {
+        if (data.status) row.className = `planning-task status-${data.status}`;
+      },
+    );
+
+    const savePhase = (phase, title) => saveFragment(
+      '/brautpaar/planung/abschnitt',
+      csrf,
+      stateOf(phase),
+      { phase_id: phase.dataset.planningPhase, title },
+      () => {
+        const legend = phase.querySelector('[data-planning-phase-legend]');
+        if (legend) legend.textContent = title;
+      },
+    );
+
+    const trackField = (field) => {
+      field.dataset.savedValue = field.value.trim();
+      field.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') { event.preventDefault(); field.blur(); }
+      });
+    };
+    planningList.querySelectorAll('.planning-task input, .planning-phase-title input').forEach(trackField);
+
+    planningList.addEventListener('change', (event) => {
+      const select = event.target.closest('.planning-task select');
+      const row = select?.closest('[data-planning-task]');
+      if (row) saveTask(row, { status: select.value });
+    });
+
+    planningList.addEventListener('focusout', (event) => {
+      const field = event.target.closest('input[type="text"]');
+      if (!field || field.dataset.savedValue === undefined) return;
+      const value = field.value.trim();
+      if (value === field.dataset.savedValue) return;
+
+      const row = field.closest('[data-planning-task]');
+      if (row) {
+        if (field.closest('.planning-task-title') && value === '') return;
+        field.dataset.savedValue = value;
+        saveTask(row, field.closest('.planning-task-note') ? { note: value } : { title: value });
+        return;
+      }
+      const phase = field.closest('[data-planning-phase]');
+      if (!phase || !field.closest('.planning-phase-title') || value === '') return;
+      field.dataset.savedValue = value;
+      savePhase(phase, value);
+    });
+
+    // Neue Aufgaben ohne Neuladen anlegen; die Zeile kommt aus der Vorlage.
+    const addTask = (phase) => {
+      if (!phase || !taskTemplate) return;
+      const input = phase.querySelector('.planning-add input');
+      const title = input.value.trim();
+      if (title === '') { input.focus(); return; }
+
+      saveFragment('/brautpaar/planung/aufgabe/anlegen', csrf, stateOf(phase), {
+        phase_id: phase.dataset.planningPhase,
+        title,
+      }, (data) => {
+        const holder = document.createElement('div');
+        holder.innerHTML = taskTemplate.innerHTML.replaceAll('__id__', String(data.id));
+        const row = holder.firstElementChild;
+        row.querySelector('.planning-task-title input').value = data.title;
+        phase.querySelector('[data-planning-tasks]').append(row);
+        row.querySelectorAll('input').forEach(trackField);
+
+        if (deleteTemplate) {
+          const forms = document.createElement('div');
+          forms.innerHTML = deleteTemplate.innerHTML.replaceAll('__id__', String(data.id));
+          document.body.append(forms.firstElementChild);
+        }
+        phase.querySelector('[data-planning-empty]').hidden = true;
+        input.value = '';
+        input.focus();
+      });
+    };
+
+    planningList.addEventListener('click', (event) => {
+      const button = event.target.closest('.planning-add button');
+      if (!button) return;
+      event.preventDefault();
+      addTask(button.closest('[data-planning-phase]'));
+    });
+
+    planningList.addEventListener('keydown', (event) => {
+      const input = event.target.closest('.planning-add input');
+      if (!input || event.key !== 'Enter') return;
+      event.preventDefault();
+      addTask(input.closest('[data-planning-phase]'));
     });
   }
 
