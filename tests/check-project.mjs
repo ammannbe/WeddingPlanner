@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import PhpParser from 'php-parser';
 
@@ -15,7 +16,26 @@ function walk(directory) {
   });
 }
 
-const files = walk(root);
+/**
+ * Geprüft wird, was im Repository landen kann: verfolgte Dateien plus noch
+ * nicht ignorierte neue Dateien. Ignoriertes wie .env oder .ddev/ bleibt aussen vor.
+ */
+function repositoryFiles() {
+  try {
+    const listed = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '-z'], {
+      cwd: root,
+      encoding: 'utf8',
+      maxBuffer: 32 * 1024 * 1024,
+    });
+    const found = listed.split('\0').filter(Boolean).map((entry) => path.join(root, entry));
+    if (found.length) return found.filter((file) => fs.existsSync(file));
+  } catch {
+    // Ohne Git (etwa im Archiv-Download) lieber alles prüfen als nichts.
+  }
+  return walk(root);
+}
+
+const files = repositoryFiles();
 const relative = (file) => path.relative(root, file);
 const expected = [
   'app/bootstrap.php', 'database/schema.sql', 'web/index.php',
