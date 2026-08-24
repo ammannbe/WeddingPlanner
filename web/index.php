@@ -600,6 +600,25 @@ try {
         exit;
     }
 
+    if ($path === '/brautpaar/planung/reihenfolge' && request_method() === 'POST') {
+        require_post();
+        Auth::requireAdmin();
+        header('Content-Type: application/json; charset=utf-8');
+
+        $phaseIds = array_map('intval', (array) ($_POST['phase_ids'] ?? []));
+        foreach ($phaseIds as $phaseId) {
+            if ($phaseId <= 0 || !Planning::phaseExists($phaseId)) {
+                http_response_code(404);
+                echo json_encode(['error' => 'Der Zeitabschnitt wurde nicht gefunden.']);
+                exit;
+            }
+        }
+        Planning::applyOrder('planning_phases', $phaseIds);
+
+        echo json_encode(['ok' => true]);
+        exit;
+    }
+
     if ($path === '/brautpaar/planung/aufgabe/anlegen' && request_method() === 'POST') {
         require_post();
         Auth::requireAdmin();

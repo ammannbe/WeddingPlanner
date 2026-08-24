@@ -84,8 +84,9 @@
   });
 
   /** Die gespeicherte Reihenfolge ergibt sich allein aus der DOM-Reihenfolge der Zeilen. */
-  function enableRowSorting(list) {
+  function enableRowSorting(list, onReorder) {
     let dragged = null;
+    const changed = () => onReorder?.([...list.querySelectorAll('[data-repeatable-row]')]);
 
     const move = (row, offset) => {
       const rows = [...list.querySelectorAll('[data-repeatable-row]')];
@@ -93,6 +94,7 @@
       if (target < 0 || target >= rows.length) return;
       if (offset < 0) rows[target].before(row); else rows[target].after(row);
       row.querySelector('[data-repeatable-move]')?.focus();
+      changed();
     };
 
     list.addEventListener('click', (event) => {
@@ -127,6 +129,7 @@
     list.addEventListener('dragend', () => {
       dragged?.classList.remove('is-dragging');
       dragged = null;
+      changed();
     });
   }
 
@@ -135,7 +138,11 @@
     if (!list) return;
 
     // Sortieren funktioniert auch ohne Vorlage, etwa wenn Zeilen nur serverseitig entstehen.
-    if (container.hasAttribute('data-repeatable-sortable')) enableRowSorting(list);
+    if (container.hasAttribute('data-repeatable-sortable')) {
+      enableRowSorting(list, (rows) => {
+        container.dispatchEvent(new CustomEvent('rows-reordered', { detail: { rows } }));
+      });
+    }
 
     const template = container.querySelector('[data-repeatable-template]');
     if (!template) return;
@@ -209,7 +216,11 @@
 
   /** Speichert einen Teilbereich per fetch und meldet den Ausgang neben der Zeile. */
   async function saveFragment(url, csrf, state, fields, onData) {
-    const body = new URLSearchParams({ _csrf: csrf, ...fields });
+    const body = new URLSearchParams({ _csrf: csrf });
+    for (const [key, value] of Object.entries(fields)) {
+      if (Array.isArray(value)) value.forEach((entry) => body.append(key, entry));
+      else body.append(key, value);
+    }
     if (state) { state.textContent = 'Speichert …'; state.className = 'save-state is-pending'; }
     try {
       const response = await fetch(url, {
@@ -394,6 +405,21 @@
       if (!input || event.key !== 'Enter') return;
       event.preventDefault();
       addTask(input.closest('[data-planning-phase]'));
+    });
+
+    // Pfeiltasten und Ziehen loesen mehrere Ereignisse aus; nur die Endlage wird gesichert.
+    let orderTimer = null;
+    planningList.addEventListener('rows-reordered', (event) => {
+      const ids = event.detail.rows
+        .map((row) => row.dataset.planningPhase)
+        .filter(Boolean);
+      if (!ids.length) return;
+
+      const state = stateOf(event.detail.rows[0]);
+      window.clearTimeout(orderTimer);
+      orderTimer = window.setTimeout(() => {
+        saveFragment('/brautpaar/planung/reihenfolge', csrf, state, { 'phase_ids[]': ids });
+      }, 400);
     });
   }
 
