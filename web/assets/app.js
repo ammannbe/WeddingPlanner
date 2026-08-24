@@ -43,6 +43,27 @@
     });
   }
 
+  const sidebarToggle = document.querySelector('.admin-bar .nav-toggle');
+  const sidebar = document.querySelector('.admin-sidebar');
+  const scrim = document.querySelector('[data-sidebar-scrim]');
+  if (sidebarToggle && sidebar) {
+    const setSidebar = (open) => {
+      sidebarToggle.setAttribute('aria-expanded', String(open));
+      sidebar.classList.toggle('is-open', open);
+      if (scrim) scrim.hidden = !open;
+    };
+    sidebarToggle.addEventListener('click', () => {
+      setSidebar(sidebarToggle.getAttribute('aria-expanded') !== 'true');
+    });
+    scrim?.addEventListener('click', () => setSidebar(false));
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && sidebar.classList.contains('is-open')) {
+        setSidebar(false);
+        sidebarToggle.focus();
+      }
+    });
+  }
+
   document.querySelectorAll('input[type="radio"][name$="[attendance]"]').forEach((radio) => {
     const card = radio.closest('.person-card');
     const details = card?.querySelector('[data-attendance-details]');

@@ -9,6 +9,23 @@ $partnerOne = trim((string) setting('partner_one', ''));
 $partnerTwo = trim((string) setting('partner_two', ''));
 $eventDate = format_event_date(setting_datetime('wedding_at'));
 $fullTitle = $pageTitle !== '' ? $pageTitle . ' · ' . $siteName : $siteName . ($eventDate !== '' ? ' · ' . $eventDate : '');
+$currentPath = '/' . trim((string) (parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/'), '/');
+$adminMenu = [
+    'Überblick' => ['/brautpaar/dashboard' => 'Dashboard'],
+    'Gäste' => ['/brautpaar/anmeldungen' => 'Anmeldungen', '/brautpaar/gaeste' => 'Gäste'],
+    'Organisation' => [
+        '/brautpaar/programm' => 'Programm',
+        '/brautpaar/planung' => 'Planung',
+        '/brautpaar/packliste' => 'Packliste',
+        '/brautpaar/budget' => 'Budget',
+    ],
+    'Inhalte' => [
+        '/brautpaar/wunschliste' => 'Wunschliste',
+        '/brautpaar/pinnwand' => 'Pinnwand',
+        '/brautpaar/menu' => 'Menü',
+    ],
+    'Verwaltung' => ['/brautpaar/einstellungen' => 'Einstellungen'],
+];
 ?>
 <!doctype html>
 <html lang="de-CH">
@@ -18,15 +35,43 @@ $fullTitle = $pageTitle !== '' ? $pageTitle . ' · ' . $siteName : $siteName . (
     <meta name="theme-color" content="#f7f2e9">
     <meta name="description" content="<?= h($siteName . ($eventDate !== '' ? ' · ' . $eventDate : '')) ?>">
     <title><?= h($fullTitle) ?></title>
-    <link rel="stylesheet" href="/assets/styles.css?v=1787584700">
-    <script src="/assets/app.js?v=1787584700" defer></script>
+    <link rel="stylesheet" href="/assets/styles.css?v=1787585400">
+    <script src="/assets/app.js?v=1787585400" defer></script>
 </head>
-<body class="<?= $isAdmin ? 'admin-context' : '' ?>">
+<body class="<?= $isAdmin ? 'admin-context has-sidebar' : '' ?>">
 <a class="skip-link" href="#main">Zum Inhalt springen</a>
 
-<?php if ($guestGroup || $isAdmin): ?>
+<?php if ($isAdmin): ?>
+    <header class="admin-bar">
+        <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="admin-sidebar">
+            <span class="sr-only">Navigation öffnen</span>
+            <span></span><span></span><span></span>
+        </button>
+        <a class="wordmark" href="/brautpaar/dashboard" aria-label="<?= h($siteName) ?> – Startseite">
+            <span><?= h(partner_initial('partner_one')) ?></span><i>&amp;</i><span><?= h(partner_initial('partner_two')) ?></span>
+        </a>
+    </header>
+    <div class="sidebar-scrim" data-sidebar-scrim hidden></div>
+    <nav id="admin-sidebar" class="admin-sidebar" aria-label="Hauptnavigation">
+        <a class="wordmark sidebar-brand" href="/brautpaar/dashboard" aria-label="<?= h($siteName) ?> – Startseite">
+            <span><?= h(partner_initial('partner_one')) ?></span><i>&amp;</i><span><?= h(partner_initial('partner_two')) ?></span>
+        </a>
+        <div class="sidebar-scroll">
+            <?php foreach ($adminMenu as $sectionTitle => $entries): ?>
+                <p class="sidebar-heading"><?= h($sectionTitle) ?></p>
+                <?php foreach ($entries as $href => $label): ?>
+                    <a href="<?= h($href) ?>"<?= $currentPath === $href ? ' class="is-current" aria-current="page"' : '' ?>><?= h($label) ?></a>
+                <?php endforeach; ?>
+            <?php endforeach; ?>
+        </div>
+        <form action="/logout" method="post" class="logout-form sidebar-logout">
+            <input type="hidden" name="_csrf" value="<?= h(Csrf::token()) ?>">
+            <button type="submit" class="link-button">Abmelden</button>
+        </form>
+    </nav>
+<?php elseif ($guestGroup): ?>
     <header class="site-header">
-        <a class="wordmark" href="<?= $isAdmin ? '/brautpaar/dashboard' : '/willkommen' ?>" aria-label="<?= h($siteName) ?> – Startseite">
+        <a class="wordmark" href="/willkommen" aria-label="<?= h($siteName) ?> – Startseite">
             <span><?= h(partner_initial('partner_one')) ?></span><i>&amp;</i><span><?= h(partner_initial('partner_two')) ?></span>
         </a>
         <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav">
@@ -34,28 +79,14 @@ $fullTitle = $pageTitle !== '' ? $pageTitle . ' · ' . $siteName : $siteName . (
             <span></span><span></span><span></span>
         </button>
         <nav id="site-nav" class="site-nav" aria-label="Hauptnavigation">
-            <?php if ($guestGroup): ?>
-                <a href="/willkommen">Übersicht</a>
-                <a href="/infos">Infos</a>
-                <a href="/anmeldung">Anmeldung</a>
-                <a href="/wunschliste">Wunschliste</a>
-                <a href="/pinnwand">Pinnwand</a>
-                <a href="/schnappschuesse">Schnappschüsse</a>
-                <a href="/menu">Menü</a>
-                <?php if ((int) ($guestGroup['is_privileged'] ?? 0) === 1): ?><a href="/planung">Planung</a><?php endif; ?>
-            <?php else: ?>
-                <a href="/brautpaar/dashboard">Dashboard</a>
-                <a href="/brautpaar/anmeldungen">Anmeldungen</a>
-                <a href="/brautpaar/gaeste">Gäste</a>
-                <a href="/brautpaar/programm">Programm</a>
-                <a href="/brautpaar/planung">Planung</a>
-                <a href="/brautpaar/packliste">Packliste</a>
-                <a href="/brautpaar/budget">Budget</a>
-                <a href="/brautpaar/wunschliste">Wunschliste</a>
-                <a href="/brautpaar/pinnwand">Pinnwand</a>
-                <a href="/brautpaar/menu">Menü</a>
-                <a href="/brautpaar/einstellungen">Einstellungen</a>
-            <?php endif; ?>
+            <a href="/willkommen">Übersicht</a>
+            <a href="/infos">Infos</a>
+            <a href="/anmeldung">Anmeldung</a>
+            <a href="/wunschliste">Wunschliste</a>
+            <a href="/pinnwand">Pinnwand</a>
+            <a href="/schnappschuesse">Schnappschüsse</a>
+            <a href="/menu">Menü</a>
+            <?php if ((int) ($guestGroup['is_privileged'] ?? 0) === 1): ?><a href="/planung">Planung</a><?php endif; ?>
             <form action="/logout" method="post" class="logout-form">
                 <input type="hidden" name="_csrf" value="<?= h(Csrf::token()) ?>">
                 <button type="submit" class="link-button">Abmelden</button>

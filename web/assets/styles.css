@@ -152,6 +152,35 @@ h2 { font-size: clamp(1.45rem, 3vw, 2rem); }
 
 .site-main { width: min(1180px, calc(100% - 2rem)); min-height: calc(100vh - 160px); margin: 0 auto; padding: clamp(2.2rem, 6vw, 6.5rem) 0; }
 .public-main { width: 100%; min-height: 100svh; padding: 0; }
+
+/* Der Brautpaar-Bereich hat zu viele Menuepunkte fuer eine Kopfzeile. */
+.admin-sidebar {
+  position: fixed;
+  z-index: 40;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  gap: .5rem;
+  width: 244px;
+  padding: 1.4rem 1rem 1rem;
+  border-right: 1px solid rgba(94, 70, 54, .12);
+  background: rgba(249, 246, 239, .96);
+  backdrop-filter: blur(16px);
+}
+.sidebar-brand { flex: 0 0 auto; justify-content: center; padding-bottom: 1.1rem; border-bottom: 1px solid rgba(94, 70, 54, .12); }
+.sidebar-scroll { flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain; padding: .6rem .15rem; }
+.sidebar-heading { margin: 1rem 0 .35rem; padding: 0 .6rem; color: var(--ink-soft); font-size: .64rem; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; }
+.sidebar-heading:first-child { margin-top: 0; }
+.admin-sidebar a { display: block; padding: .5rem .6rem; border-radius: 10px; color: var(--ink); font-size: .9rem; text-decoration: none; }
+.admin-sidebar a:hover, .admin-sidebar a:focus-visible { color: var(--gold); background: rgba(255, 253, 250, .9); }
+.admin-sidebar a.is-current { color: var(--gold); background: var(--white); font-weight: 650; box-shadow: 0 4px 14px rgba(77, 57, 42, .07); }
+.sidebar-logout { flex: 0 0 auto; padding: .8rem .6rem 0; border-top: 1px solid rgba(94, 70, 54, .12); }
+.admin-bar { display: none; }
+.sidebar-scrim { position: fixed; inset: 0; z-index: 35; background: rgba(52, 38, 28, .38); }
+.has-sidebar .site-main { width: min(1180px, calc(100% - 244px - 3rem)); margin-right: auto; margin-left: calc(244px + 1.5rem); }
+.has-sidebar .site-footer { margin-left: 244px; }
 .site-footer { display: flex; justify-content: center; align-items: center; gap: .5rem; padding: 2.5rem 1rem; color: var(--ink-soft); font: 1.05rem var(--serif); }
 .site-footer i { color: var(--gold); font: 1.5rem var(--script); }
 .site-footer small { margin-left: 1rem; font: .72rem var(--sans); letter-spacing: .14em; text-transform: uppercase; }
@@ -479,6 +508,31 @@ th { background: var(--paper-deep); font-size: .7rem; letter-spacing: .08em; tex
 .motion-ready .reveal-group > *:nth-child(6) { animation-delay: .4s; }
 @keyframes soft-in { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
 @keyframes reveal-up { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+
+@media (max-width: 1080px) {
+  .admin-bar {
+    position: sticky;
+    z-index: 30;
+    top: 0;
+    display: flex;
+    align-items: center;
+    gap: .6rem;
+    min-height: 64px;
+    padding: .5rem clamp(.7rem, 3vw, 1.5rem);
+    border-bottom: 1px solid rgba(94, 70, 54, .1);
+    background: rgba(249, 246, 239, .92);
+    backdrop-filter: blur(16px);
+  }
+  .admin-sidebar { transform: translateX(-102%); transition: transform .25s ease; box-shadow: var(--shadow); }
+  .admin-sidebar.is-open { transform: none; }
+  .sidebar-brand { display: none; }
+  .has-sidebar .site-main { width: min(100% - 1.4rem, 1180px); margin-right: auto; margin-left: auto; padding-top: 2rem; }
+  .has-sidebar .site-footer { margin-left: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-sidebar { transition: none; }
+}
 
 @media (max-width: 920px) {
   .nav-toggle { display: block; }
