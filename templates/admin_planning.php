@@ -95,9 +95,6 @@ $taskTotal = array_sum(array_map(static fn(array $phase): int => count($phase['t
         <?php endforeach; ?>
     </div>
 
-    <div class="form-actions">
-        <button class="button button-primary" type="submit">Planung speichern</button>
-    </div>
 </form>
 
 <template data-planning-task-template>
