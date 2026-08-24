@@ -59,6 +59,8 @@ final class Database
             self::migratePlanning();
             self::seedPlanningDefaults();
             self::migratePacking();
+            self::migrateBudget();
+            self::migrateBudgetWithoutGroups();
             self::migratePhotoWindows();
             return;
         }
@@ -80,6 +82,8 @@ final class Database
         self::migratePlanning();
         self::seedPlanningDefaults();
         self::migratePacking();
+        self::migrateBudget();
+        self::migrateBudgetWithoutGroups();
         self::migratePhotoWindows();
     }
 
@@ -152,6 +156,60 @@ final class Database
 
         if ((int) $pdo->query('SELECT COUNT(*) FROM packing_groups')->fetchColumn() === 0) {
             Packing::seedDefaults();
+        }
+
+        $insert = $pdo->prepare('INSERT IGNORE INTO schema_migrations (version) VALUES (:version)');
+        $insert->execute(['version' => $migrationVersion]);
+    }
+
+    private static function migrateBudget(): void
+    {
+        $pdo = self::connection();
+        $migrationVersion = hash('sha256', 'budget-items-v1');
+        $migrationCheck = $pdo->prepare('SELECT version FROM schema_migrations WHERE version = :version');
+        $migrationCheck->execute(['version' => $migrationVersion]);
+        if ($migrationCheck->fetchColumn() !== false) {
+            return;
+        }
+
+        $pdo->exec(
+            'CREATE TABLE IF NOT EXISTS budget_items (
+                id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+                title VARCHAR(190) NOT NULL,
+                amount_from DECIMAL(10,2) UNSIGNED NOT NULL DEFAULT 0,
+                amount_to DECIMAL(10,2) UNSIGNED NOT NULL DEFAULT 0,
+                note TEXT NULL,
+                sort_order SMALLINT UNSIGNED NOT NULL DEFAULT 100,
+                created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                KEY budget_items_order (sort_order)
+             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
+        );
+
+        if ((int) $pdo->query('SELECT COUNT(*) FROM budget_items')->fetchColumn() === 0) {
+            Budget::seedDefaults();
+        }
+
+        $insert = $pdo->prepare('INSERT IGNORE INTO schema_migrations (version) VALUES (:version)');
+        $insert->execute(['version' => $migrationVersion]);
+    }
+
+    private static function migrateBudgetWithoutGroups(): void
+    {
+        $pdo = self::connection();
+        $migrationVersion = hash('sha256', 'budget-without-groups-v1');
+        $migrationCheck = $pdo->prepare('SELECT version FROM schema_migrations WHERE version = :version');
+        $migrationCheck->execute(['version' => $migrationVersion]);
+        if ($migrationCheck->fetchColumn() !== false) {
+            return;
+        }
+
+        $column = $pdo->query(
+            "SELECT COUNT(*) FROM information_schema.COLUMNS
+             WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'budget_items' AND COLUMN_NAME = 'group_title'"
+        );
+        if ((int) $column->fetchColumn() > 0) {
+            $pdo->exec('ALTER TABLE budget_items DROP COLUMN group_title');
         }
 
         $insert = $pdo->prepare('INSERT IGNORE INTO schema_migrations (version) VALUES (:version)');

@@ -86,6 +86,7 @@
   /** Die gespeicherte Reihenfolge ergibt sich allein aus der DOM-Reihenfolge der Zeilen. */
   function enableRowSorting(list, onReorder) {
     let dragged = null;
+    let pointerId = null;
     const changed = () => onReorder?.([...list.querySelectorAll('[data-repeatable-row]')]);
 
     const move = (row, offset) => {
@@ -103,34 +104,35 @@
       if (row) move(row, button.dataset.repeatableMove === 'up' ? -1 : 1);
     });
 
-    list.addEventListener('dragstart', (event) => {
+    list.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0) return;
       const handle = event.target.closest('[data-repeatable-handle]');
       dragged = handle?.closest('[data-repeatable-row]') || null;
-      if (!dragged) {
-        event.preventDefault();
-        return;
-      }
-      dragged.classList.add('is-dragging');
-      event.dataTransfer.effectAllowed = 'move';
-      event.dataTransfer.setData('text/plain', '');
-    });
-
-    list.addEventListener('dragover', (event) => {
       if (!dragged) return;
       event.preventDefault();
-      const over = event.target.closest('[data-repeatable-row]');
+      pointerId = event.pointerId;
+      dragged.classList.add('is-dragging');
+      handle.setPointerCapture?.(event.pointerId);
+    });
+
+    list.addEventListener('pointermove', (event) => {
+      if (!dragged || event.pointerId !== pointerId) return;
+      const over = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-repeatable-row]');
       if (!over || over === dragged) return;
       const box = over.getBoundingClientRect();
       const after = event.clientY > box.top + box.height / 2;
       if (after) over.after(dragged); else over.before(dragged);
     });
 
-    list.addEventListener('drop', (event) => event.preventDefault());
-    list.addEventListener('dragend', () => {
-      dragged?.classList.remove('is-dragging');
+    const finish = (event) => {
+      if (!dragged || (event && event.pointerId !== pointerId)) return;
+      dragged.classList.remove('is-dragging');
       dragged = null;
+      pointerId = null;
       changed();
-    });
+    };
+    list.addEventListener('pointerup', finish);
+    list.addEventListener('pointercancel', finish);
   }
 
   document.querySelectorAll('[data-repeatable]').forEach((container) => {
@@ -297,6 +299,126 @@
       field.dataset.savedTitle = field.value.trim();
       field.addEventListener('keydown', (event) => {
         if (event.key === 'Enter') { event.preventDefault(); field.blur(); }
+      });
+    });
+  }
+
+  const budgetList = document.querySelector('[data-budget-list]');
+  if (budgetList) {
+    const csrf = budgetList.querySelector('input[name="_csrf"]')?.value || '';
+    const rows = budgetList.querySelector('[data-repeatable-list]');
+    const rowTemplate = document.querySelector('[data-budget-row-template]');
+    const emptyHint = budgetList.querySelector('[data-budget-empty]');
+    const listState = budgetList.querySelector('[data-budget-list-state]');
+    const saveTimers = new WeakMap();
+    let orderTimer = null;
+
+    const formatAmount = (amount) => `CHF ${Number(amount).toLocaleString('de-CH', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })}`;
+
+    const updateTotals = (data) => {
+      if (data.from !== undefined) {
+        document.querySelectorAll('[data-budget-total-from]').forEach((output) => {
+          output.textContent = formatAmount(data.from);
+        });
+      }
+      if (data.to !== undefined) {
+        document.querySelectorAll('[data-budget-total-to]').forEach((output) => {
+          output.textContent = formatAmount(data.to);
+        });
+      }
+    };
+
+    const valuesOf = (row) => Object.fromEntries(
+      [...row.querySelectorAll('[data-budget-field]')]
+        .map((field) => [field.dataset.budgetField, field.value.trim()]),
+    );
+
+    const snapshotOf = (row) => JSON.stringify(valuesOf(row));
+
+    const saveRow = async (row) => {
+      window.clearTimeout(saveTimers.get(row));
+      if (!row || !row.isConnected) return;
+      const snapshot = snapshotOf(row);
+      if (snapshot === row.dataset.savedBudget) return;
+      const fields = valuesOf(row);
+      if (!fields.title || !row.querySelectorAll('[data-budget-field]')[0]?.reportValidity()) return;
+
+      const saved = await saveFragment(
+        '/brautpaar/budget/eintrag',
+        csrf,
+        row.querySelector('[data-budget-state]'),
+        { item_id: row.dataset.budgetItem, ...fields },
+        updateTotals,
+      );
+      if (saved) row.dataset.savedBudget = snapshot;
+    };
+
+    const trackRow = (row) => {
+      row.dataset.savedBudget = snapshotOf(row);
+      row.querySelector('[data-budget-field="title"]')?.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') { event.preventDefault(); event.target.blur(); }
+      });
+    };
+    rows?.querySelectorAll('[data-budget-item]').forEach(trackRow);
+
+    budgetList.addEventListener('input', (event) => {
+      const field = event.target.closest('[data-budget-field]');
+      const row = field?.closest('[data-budget-item]');
+      if (!row) return;
+      window.clearTimeout(saveTimers.get(row));
+      saveTimers.set(row, window.setTimeout(() => saveRow(row), 650));
+    });
+
+    budgetList.addEventListener('change', (event) => {
+      const row = event.target.closest('[data-budget-field]')?.closest('[data-budget-item]');
+      if (row) saveRow(row);
+    });
+
+    budgetList.addEventListener('focusout', (event) => {
+      const row = event.target.closest('[data-budget-field]')?.closest('[data-budget-item]');
+      if (row) saveRow(row);
+    });
+
+    budgetList.addEventListener('rows-reordered', (event) => {
+      const itemIds = event.detail.rows.map((row) => row.dataset.budgetItem).filter(Boolean);
+      if (!itemIds.length) return;
+      window.clearTimeout(orderTimer);
+      orderTimer = window.setTimeout(() => {
+        saveFragment('/brautpaar/budget/reihenfolge', csrf, listState, { 'item_ids[]': itemIds });
+      }, 300);
+    });
+
+    budgetList.addEventListener('click', (event) => {
+      const add = event.target.closest('[data-budget-add]');
+      if (add && rowTemplate && rows) {
+        saveFragment('/brautpaar/budget/anlegen', csrf, listState, {}, (data) => {
+          const holder = document.createElement('div');
+          holder.innerHTML = rowTemplate.innerHTML.replaceAll('__id__', String(data.id));
+          const row = holder.firstElementChild;
+          row.querySelector('[data-budget-field="title"]').value = data.title;
+          rows.append(row);
+          trackRow(row);
+          if (emptyHint) emptyHint.hidden = true;
+          updateTotals(data);
+          row.querySelector('[data-budget-field="title"]')?.select();
+        });
+        return;
+      }
+
+      const remove = event.target.closest('[data-budget-delete]');
+      const row = remove?.closest('[data-budget-item]');
+      if (!row) return;
+      const title = row.querySelector('[data-budget-field="title"]')?.value.trim() || 'Budgetposten';
+      if (!window.confirm(`„${title}“ wirklich löschen?`)) return;
+      saveFragment('/brautpaar/budget/loeschen', csrf, row.querySelector('[data-budget-state]'), {
+        item_id: row.dataset.budgetItem,
+      }, (data) => {
+        row.remove();
+        if (emptyHint) emptyHint.hidden = Boolean(rows?.querySelector('[data-budget-item]'));
+        updateTotals(data);
       });
     });
   }

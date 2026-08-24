@@ -809,6 +809,185 @@ try {
         exit;
     }
 
+    if ($path === '/brautpaar/budget' && request_method() === 'GET') {
+        Auth::requireAdmin();
+        view('admin_budget', [
+            'items' => Budget::items(),
+            'totals' => Budget::totals(),
+        ], 'Budget');
+        exit;
+    }
+
+    if ($path === '/brautpaar/budget/neu' && request_method() === 'POST') {
+        require_post();
+        Auth::requireAdmin();
+        $insert = Database::connection()->prepare(
+            'INSERT INTO budget_items (title, amount_from, amount_to, note, sort_order)
+             VALUES (:title, 0, 0, NULL, :sort_order)'
+        );
+        $insert->execute([
+            'title' => 'Neuer Budgetposten',
+            'sort_order' => Budget::nextSortOrder(),
+        ]);
+        flash('success', 'Der Budgetposten wurde hinzugefügt.');
+        redirect('/brautpaar/budget');
+    }
+
+    if ($path === '/brautpaar/budget/anlegen' && request_method() === 'POST') {
+        require_post();
+        Auth::requireAdmin();
+        header('Content-Type: application/json; charset=utf-8');
+        $insert = Database::connection()->prepare(
+            'INSERT INTO budget_items (title, amount_from, amount_to, note, sort_order)
+             VALUES (:title, 0, 0, NULL, :sort_order)'
+        );
+        $insert->execute([
+            'title' => 'Neuer Budgetposten',
+            'sort_order' => Budget::nextSortOrder(),
+        ]);
+        echo json_encode([
+            'ok' => true,
+            'id' => (int) Database::connection()->lastInsertId(),
+            'title' => 'Neuer Budgetposten',
+        ] + Budget::totals());
+        exit;
+    }
+
+    if ($path === '/brautpaar/budget/loeschen' && request_method() === 'POST') {
+        require_post();
+        Auth::requireAdmin();
+        $itemId = (int) filter_var($_POST['item_id'] ?? 0, FILTER_VALIDATE_INT);
+        $delete = Database::connection()->prepare('DELETE FROM budget_items WHERE id = :id');
+        $delete->execute(['id' => $itemId]);
+        if (($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'fetch') {
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode(['ok' => true] + Budget::totals());
+            exit;
+        }
+        flash('success', 'Der Budgetposten wurde gelöscht.');
+        redirect('/brautpaar/budget');
+    }
+
+    if ($path === '/brautpaar/budget/eintrag' && request_method() === 'POST') {
+        require_post();
+        Auth::requireAdmin();
+        header('Content-Type: application/json; charset=utf-8');
+
+        $itemId = (int) filter_var($_POST['item_id'] ?? 0, FILTER_VALIDATE_INT);
+        if ($itemId <= 0 || !Budget::itemExists($itemId)) {
+            http_response_code(404);
+            echo json_encode(['error' => 'Der Budgetposten wurde nicht gefunden.']);
+            exit;
+        }
+
+        $title = trim((string) ($_POST['title'] ?? ''));
+        $note = trim((string) ($_POST['note'] ?? ''));
+        $amountFrom = Budget::normalizeAmount($_POST['amount_from'] ?? '');
+        $amountTo = Budget::normalizeAmount($_POST['amount_to'] ?? '');
+        if ($title === '' || text_length($title) > 190 || text_length($note) > 2000
+            || $amountFrom === null || $amountTo === null || (float) $amountFrom > (float) $amountTo) {
+            http_response_code(422);
+            echo json_encode(['error' => 'Bitte den Budgetposten prüfen. Der Von-Betrag darf den Bis-Betrag nicht übersteigen.']);
+            exit;
+        }
+
+        $update = Database::connection()->prepare(
+            'UPDATE budget_items
+             SET title = :title, amount_from = :amount_from, amount_to = :amount_to, note = :note
+             WHERE id = :id'
+        );
+        $update->execute([
+            'title' => $title,
+            'amount_from' => $amountFrom,
+            'amount_to' => $amountTo,
+            'note' => $note === '' ? null : $note,
+            'id' => $itemId,
+        ]);
+        echo json_encode(['ok' => true] + Budget::totals());
+        exit;
+    }
+
+    if ($path === '/brautpaar/budget/reihenfolge' && request_method() === 'POST') {
+        require_post();
+        Auth::requireAdmin();
+        header('Content-Type: application/json; charset=utf-8');
+
+        $itemIds = array_map('intval', (array) ($_POST['item_ids'] ?? []));
+        $submittedIds = $itemIds;
+        $existingIds = array_map('intval', Database::connection()->query(
+            'SELECT id FROM budget_items ORDER BY sort_order, id'
+        )->fetchAll(PDO::FETCH_COLUMN));
+        sort($submittedIds);
+        sort($existingIds);
+        if ($submittedIds !== $existingIds) {
+            http_response_code(422);
+            echo json_encode(['error' => 'Die Budgetreihenfolge ist nicht gültig.']);
+            exit;
+        }
+        $updateOrder = Database::connection()->prepare(
+            'UPDATE budget_items SET sort_order = :sort_order WHERE id = :id'
+        );
+        $sortOrder = 10;
+        foreach ($itemIds as $itemId) {
+            $updateOrder->execute(['sort_order' => $sortOrder, 'id' => $itemId]);
+            $sortOrder += 10;
+        }
+        echo json_encode(['ok' => true]);
+        exit;
+    }
+
+    if ($path === '/brautpaar/budget/speichern' && request_method() === 'POST') {
+        require_post();
+        Auth::requireAdmin();
+        $rows = (array) ($_POST['items'] ?? []);
+        $pdo = Database::connection();
+        $update = $pdo->prepare(
+            'UPDATE budget_items
+             SET title = :title, amount_from = :amount_from,
+                 amount_to = :amount_to, note = :note, sort_order = :sort_order
+             WHERE id = :id'
+        );
+
+        $pdo->beginTransaction();
+        try {
+            $sortOrder = 10;
+            foreach ($rows as $itemId => $row) {
+                $id = (int) filter_var($itemId, FILTER_VALIDATE_INT);
+                if ($id <= 0 || !Budget::itemExists($id) || !is_array($row)) {
+                    continue;
+                }
+                $title = trim((string) ($row['title'] ?? ''));
+                $note = trim((string) ($row['note'] ?? ''));
+                $amountFrom = Budget::normalizeAmount($row['amount_from'] ?? '');
+                $amountTo = Budget::normalizeAmount($row['amount_to'] ?? '');
+                if ($title === '' || text_length($title) > 190 || text_length($note) > 2000
+                    || $amountFrom === null || $amountTo === null || (float) $amountFrom > (float) $amountTo) {
+                    throw new InvalidArgumentException('Bitte alle Budgetposten prüfen. Der Von-Betrag darf den Bis-Betrag nicht übersteigen.');
+                }
+                $update->execute([
+                    'title' => $title,
+                    'amount_from' => $amountFrom,
+                    'amount_to' => $amountTo,
+                    'note' => $note === '' ? null : $note,
+                    'sort_order' => $sortOrder,
+                    'id' => $id,
+                ]);
+                $sortOrder += 10;
+            }
+            $pdo->commit();
+        } catch (InvalidArgumentException $exception) {
+            $pdo->rollBack();
+            flash('error', $exception->getMessage());
+            redirect('/brautpaar/budget');
+        } catch (Throwable $exception) {
+            $pdo->rollBack();
+            throw $exception;
+        }
+
+        flash('success', 'Das Budget wurde gespeichert.');
+        redirect('/brautpaar/budget');
+    }
+
     if ($path === '/brautpaar/einstellungen/qr-rechnung' && request_method() === 'POST') {
         require_post();
         Auth::requireAdmin();

@@ -45,6 +45,7 @@ const expected = [
   'templates/admin_guest_detail.php', 'templates/admin_program.php', 'app/Settings.php',
   'templates/admin_planning.php', 'templates/planning.php', 'app/Planning.php',
   'templates/admin_packing.php', 'app/Packing.php',
+  'templates/admin_budget.php', 'app/Budget.php',
   'app/QrCode.php', 'app/SwissQrBill.php',
   'web/assets/fonts/allura-latin-400-normal.woff2',
   'web/assets/fonts/cormorant-garamond-latin-400-normal.woff2',
@@ -72,8 +73,12 @@ assert(!publicFiles.some((file) => file.endsWith('.sql')), 'SQL-Dateien dürfen 
 const index = fs.readFileSync(path.join(root, 'web/index.php'), 'utf8');
 for (const route of ['/anmeldung', '/wunschliste', '/pinnwand', '/schnappschuesse', '/menu', '/brautpaar',
   '/brautpaar/einstellungen', '/brautpaar/gaeste', '/brautpaar/passwort', '/brautpaar/programm',
-  '/brautpaar/planung', '/planung', '/brautpaar/packliste']) {
+  '/brautpaar/planung', '/planung', '/brautpaar/packliste', '/brautpaar/budget']) {
   assert(index.includes(`'${route}'`), `Route fehlt: ${route}`);
+}
+for (const route of ['/brautpaar/budget/eintrag', '/brautpaar/budget/anlegen',
+  '/brautpaar/budget/loeschen', '/brautpaar/budget/reihenfolge']) {
+  assert(index.includes(`'${route}'`), `Budget-AJAX-Route fehlt: ${route}`);
 }
 const phpSource = files.filter((file) => file.endsWith('.php')).map((file) => fs.readFileSync(file, 'utf8')).join('\n');
 assert(phpSource.includes('Csrf::verify'), 'CSRF-Prüfung fehlt');
@@ -90,6 +95,14 @@ assert(schema.includes('CREATE TABLE IF NOT EXISTS planning_phases'), 'Planungsa
 assert(schema.includes('CREATE TABLE IF NOT EXISTS planning_tasks'), 'Planungsaufgaben fehlen im Schema');
 assert(schema.includes('CREATE TABLE IF NOT EXISTS packing_groups'), 'Packlistengruppen fehlen im Schema');
 assert(schema.includes('CREATE TABLE IF NOT EXISTS packing_items'), 'Packlisteneinträge fehlen im Schema');
+assert(schema.includes('CREATE TABLE IF NOT EXISTS budget_items'), 'Budgetposten fehlen im Schema');
+assert(!schema.includes('group_title'), 'Budgetposten dürfen keine Gruppen mehr enthalten');
+const budgetTemplate = fs.readFileSync(path.join(root, 'templates/admin_budget.php'), 'utf8');
+const appScript = fs.readFileSync(path.join(root, 'web/assets/app.js'), 'utf8');
+assert(!budgetTemplate.includes('Budget speichern'), 'Das Budget darf keinen manuellen Speicherknopf enthalten');
+assert(budgetTemplate.includes('data-budget-list'), 'Budget-Autosave-Markierung fehlt');
+assert(appScript.includes("'/brautpaar/budget/eintrag'"), 'Budget-Autosave fehlt im Browser-Skript');
+assert(appScript.includes("'/brautpaar/budget/reihenfolge'"), 'Automatisches Speichern der Budgetreihenfolge fehlt');
 assert(index.includes('requirePlanningHelper'), 'Die Planung ist nicht gegen normale Gäste geschützt');
 assert(phpSource.includes('photos_download_release_at'), 'Eigenes Zeitfenster für den Fotodownload fehlt');
 assert(schema.includes('reservation_limit SMALLINT UNSIGNED NULL'), 'Optionale Reservationsanzahl fehlt im Schema');
