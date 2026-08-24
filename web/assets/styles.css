@@ -454,7 +454,7 @@ th { background: var(--paper-deep); font-size: .7rem; letter-spacing: .08em; tex
   .countdown span { font-size: .5rem; letter-spacing: .04em; }
   .input-action { flex-direction: column; }
   .input-action .button { width: 100%; }
-  .admin-login .login-card form .button { margin-top: 1rem; }
+  .admin-login .login-card .button { margin-top: 1rem; }
   .card-grid, .admin-actions, .wishlist-grid, .photo-actions, .message-grid, .field-grid { grid-template-columns: 1fr; }
   .feature-card { min-height: 160px; }
   .timeline-item { grid-template-columns: 75px 1fr; gap: 1rem; }
