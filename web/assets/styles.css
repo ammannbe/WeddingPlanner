@@ -385,6 +385,7 @@ th { background: var(--paper-deep); font-size: .7rem; letter-spacing: .08em; tex
 .badge-success { color: #365640; background: #dcebdd; }
 .badge-muted { color: var(--ink-soft); background: rgba(94, 70, 54, .1); }
 .badge-role { color: #6b4b12; background: rgba(242, 199, 106, .3); }
+.planning-phase:not(:first-child) { margin-top: 1rem; }
 .planning-phase .planning-task { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-bottom: .5rem; padding-left: .6rem; border-left: 3px solid rgba(94, 70, 54, .18); }
 .planning-task .field { flex: 0 0 auto; margin: 0; }
 .planning-task .planning-task-title { flex: 1 1 26%; min-width: 11rem; }
