@@ -43,7 +43,49 @@ final class Auth
         Security::clearFailures('guest');
         session_regenerate_id(true);
         $_SESSION['guest_group_id'] = (int) $groupId;
+        // Eine normale Gastanmeldung darf nie eine Rückkehr in den Brautpaar-Bereich erben.
+        unset($_SESSION['admin_authenticated'], $_SESSION['admin_impersonation']);
+        return true;
+    }
+
+    /**
+     * Das Brautpaar sieht den Gastbereich mit den Rechten eines Haushalts.
+     */
+    public static function startGuestImpersonation(int $groupId): bool
+    {
+        if (!self::isAdmin()) {
+            return false;
+        }
+
+        $statement = Database::connection()->prepare(
+            'SELECT id FROM guest_groups WHERE id = :id AND active = 1'
+        );
+        $statement->execute(['id' => $groupId]);
+        if ($statement->fetchColumn() === false) {
+            return false;
+        }
+
+        session_regenerate_id(true);
+        $_SESSION['guest_group_id'] = $groupId;
+        $_SESSION['admin_impersonation'] = true;
         unset($_SESSION['admin_authenticated']);
+        return true;
+    }
+
+    public static function isImpersonating(): bool
+    {
+        return ($_SESSION['admin_impersonation'] ?? false) === true && isset($_SESSION['guest_group_id']);
+    }
+
+    public static function stopGuestImpersonation(): bool
+    {
+        if (!self::isImpersonating()) {
+            return false;
+        }
+
+        session_regenerate_id(true);
+        $_SESSION['admin_authenticated'] = true;
+        unset($_SESSION['guest_group_id'], $_SESSION['admin_impersonation']);
         return true;
     }
 

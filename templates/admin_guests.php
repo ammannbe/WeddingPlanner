@@ -62,6 +62,13 @@
             <?php if (!$group['active']): ?><p class="field-hint">Deaktiviert – dieser Haushalt kann sich nicht anmelden.</p><?php endif; ?>
             <footer>
                 <a class="button button-secondary" href="/brautpaar/gaeste/<?= (int) $group['id'] ?>">Bearbeiten</a>
+                <?php if ($group['active']): ?>
+                    <form action="/brautpaar/gaeste/ansehen" method="post">
+                        <input type="hidden" name="_csrf" value="<?= h(Csrf::token()) ?>">
+                        <input type="hidden" name="group_id" value="<?= (int) $group['id'] ?>">
+                        <button class="link-button" type="submit">Als Gast anmelden</button>
+                    </form>
+                <?php endif; ?>
                 <form action="/brautpaar/gaeste/status" method="post">
                     <input type="hidden" name="_csrf" value="<?= h(Csrf::token()) ?>">
                     <input type="hidden" name="group_id" value="<?= (int) $group['id'] ?>">

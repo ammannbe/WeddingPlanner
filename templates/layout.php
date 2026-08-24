@@ -4,6 +4,7 @@
 /** @var array<int, array{type:string, message:string}> $flashes */
 $guestGroup = Auth::guestGroup();
 $isAdmin = Auth::isAdmin();
+$isImpersonating = Auth::isImpersonating();
 $siteName = trim((string) setting('site_name', 'Hochzeitswebsite')) ?: 'Hochzeitswebsite';
 $partnerOne = trim((string) setting('partner_one', ''));
 $partnerTwo = trim((string) setting('partner_two', ''));
@@ -35,8 +36,8 @@ $adminMenu = [
     <meta name="theme-color" content="#f7f2e9">
     <meta name="description" content="<?= h($siteName . ($eventDate !== '' ? ' · ' . $eventDate : '')) ?>">
     <title><?= h($fullTitle) ?></title>
-    <link rel="stylesheet" href="/assets/styles.css?v=1787585400">
-    <script src="/assets/app.js?v=1787585400" defer></script>
+    <link rel="stylesheet" href="/assets/styles.css?v=1787586100">
+    <script src="/assets/app.js?v=1787586100" defer></script>
 </head>
 <body class="<?= $isAdmin ? 'admin-context has-sidebar' : '' ?>">
 <a class="skip-link" href="#main">Zum Inhalt springen</a>
@@ -93,6 +94,16 @@ $adminMenu = [
             </form>
         </nav>
     </header>
+<?php endif; ?>
+
+<?php if ($isImpersonating): ?>
+    <div class="impersonation-bar" role="status">
+        <span>Gastansicht als <strong><?= h((string) ($guestGroup['display_name'] ?? '')) ?></strong></span>
+        <form action="/brautpaar-zurueck" method="post">
+            <input type="hidden" name="_csrf" value="<?= h(Csrf::token()) ?>">
+            <button class="button button-secondary" type="submit">Zurück zum Brautpaar-Bereich</button>
+        </form>
+    </div>
 <?php endif; ?>
 
 <main id="main" class="site-main <?= (!$guestGroup && !$isAdmin) ? 'public-main' : '' ?>">

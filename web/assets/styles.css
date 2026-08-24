@@ -337,6 +337,9 @@ input:focus, textarea:focus { border-color: var(--gold); box-shadow: 0 0 0 3px r
 .menu-card { text-align: center; }
 .menu-text { margin-bottom: 2rem; font: 1.25rem/1.9 var(--serif); }
 
+.impersonation-bar { position: relative; z-index: 25; display: flex; flex-wrap: wrap; gap: .8rem; align-items: center; justify-content: center; padding: .7rem 1.2rem; border-bottom: 1px solid rgba(94, 70, 54, .12); background: var(--paper-deep); font-size: .85rem; }
+.impersonation-bar .button { min-height: 34px; padding: .35rem .9rem; font-size: .8rem; }
+
 .flash { position: relative; z-index: 20; max-width: 850px; margin: 0 auto 1.2rem; padding: 1rem 1.2rem; border-radius: 14px; text-align: center; }
 .flash-error { color: #723a34; background: #f4dfdb; }
 .flash-success { color: #365640; background: #dcebdd; }

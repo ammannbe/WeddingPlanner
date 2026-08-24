@@ -43,6 +43,15 @@ try {
         exit;
     }
 
+    if ($path === '/brautpaar-zurueck' && request_method() === 'POST') {
+        require_post();
+        if (!Auth::stopGuestImpersonation()) {
+            flash('error', 'Diese Aktion ist nicht möglich.');
+            redirect('/');
+        }
+        redirect('/brautpaar/gaeste');
+    }
+
     if ($path === '/willkommen' && request_method() === 'GET') {
         $group = Auth::requireGuest();
         $statement = Database::connection()->prepare('SELECT id FROM rsvp_submissions WHERE group_id = :group_id');
@@ -1266,6 +1275,17 @@ try {
             flash('error', 'Diese Bezeichnung wird bereits verwendet. Bitte eine eindeutige Bezeichnung wählen.');
         }
         redirect('/brautpaar/gaeste/' . $groupId);
+    }
+
+    if ($path === '/brautpaar/gaeste/ansehen' && request_method() === 'POST') {
+        require_post();
+        Auth::requireAdmin();
+        $groupId = (int) filter_var($_POST['group_id'] ?? 0, FILTER_VALIDATE_INT);
+        if ($groupId <= 0 || !Auth::startGuestImpersonation($groupId)) {
+            flash('error', 'Dieser Haushalt kann nicht angesehen werden.');
+            redirect('/brautpaar/gaeste');
+        }
+        redirect('/willkommen');
     }
 
     if ($path === '/brautpaar/gaeste/status' && request_method() === 'POST') {
