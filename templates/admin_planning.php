@@ -65,6 +65,7 @@ $taskTotal = array_sum(array_map(static fn(array $phase): int => count($phase['t
                 <div data-planning-tasks>
                     <?php foreach ($phase['tasks'] as $task): ?>
                         <div class="planning-task status-<?= h($task['status']) ?>" data-planning-task="<?= (int) $task['id'] ?>">
+                            <span class="planning-task-sort-grip" data-planning-task-handle title="Aufgabe zum Sortieren ziehen"><span class="sr-only">Aufgabe zum Sortieren ziehen</span></span>
                             <label class="field planning-task-title">
                                 <span class="sr-only">Aufgabe</span>
                                 <input type="text" name="tasks[<?= (int) $task['id'] ?>][title]" maxlength="190" value="<?= h($task['title']) ?>" required>
@@ -99,6 +100,7 @@ $taskTotal = array_sum(array_map(static fn(array $phase): int => count($phase['t
 
 <template data-planning-task-template>
     <div class="planning-task status-todo" data-planning-task="__id__">
+        <span class="planning-task-sort-grip" data-planning-task-handle title="Aufgabe zum Sortieren ziehen"><span class="sr-only">Aufgabe zum Sortieren ziehen</span></span>
         <span class="planning-status-badge" data-planning-status-label>Offen</span>
         <label class="field planning-task-title">
             <span class="sr-only">Aufgabe</span>

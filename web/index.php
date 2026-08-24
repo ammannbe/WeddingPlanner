@@ -619,6 +619,30 @@ try {
         exit;
     }
 
+    if ($path === '/brautpaar/planung/aufgaben-reihenfolge' && request_method() === 'POST') {
+        require_post();
+        Auth::requireAdmin();
+        header('Content-Type: application/json; charset=utf-8');
+
+        $phaseId = (int) filter_var($_POST['phase_id'] ?? 0, FILTER_VALIDATE_INT);
+        $orderedTaskIds = array_map('intval', (array) ($_POST['task_ids'] ?? []));
+        $taskIds = $orderedTaskIds;
+        $existingTaskIds = Planning::taskIdsInPhase($phaseId);
+        sort($taskIds);
+        $sortedExistingTaskIds = $existingTaskIds;
+        sort($sortedExistingTaskIds);
+        if ($phaseId <= 0 || !Planning::phaseExists($phaseId) || $taskIds !== $sortedExistingTaskIds) {
+            http_response_code(422);
+            echo json_encode(['error' => 'Die Aufgabenreihenfolge ist nicht gültig.']);
+            exit;
+        }
+
+        Planning::applyOrder('planning_tasks', $orderedTaskIds);
+
+        echo json_encode(['ok' => true]);
+        exit;
+    }
+
     if ($path === '/brautpaar/planung/aufgabe/anlegen' && request_method() === 'POST') {
         require_post();
         Auth::requireAdmin();

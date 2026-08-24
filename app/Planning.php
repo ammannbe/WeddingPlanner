@@ -213,6 +213,16 @@ final class Planning
         return (int) $statement->fetchColumn();
     }
 
+    /** @return array<int, int> */
+    public static function taskIdsInPhase(int $phaseId): array
+    {
+        $statement = Database::connection()->prepare(
+            'SELECT id FROM planning_tasks WHERE phase_id = :phase_id ORDER BY sort_order, id'
+        );
+        $statement->execute(['phase_id' => $phaseId]);
+        return array_map('intval', $statement->fetchAll(PDO::FETCH_COLUMN));
+    }
+
     public static function phaseExists(int $phaseId): bool
     {
         $statement = Database::connection()->prepare('SELECT id FROM planning_phases WHERE id = :id');

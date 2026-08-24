@@ -416,6 +416,59 @@
       addTask(input.closest('[data-planning-phase]'));
     });
 
+    let draggedTask = null;
+    let draggedTaskPointerId = null;
+    let taskOrderBeforeDrag = '';
+    let taskOrderTimer = null;
+    const finishTaskDrag = () => {
+      if (!draggedTask) return;
+      const task = draggedTask;
+      const phase = task.closest('[data-planning-phase]');
+      const holder = task.closest('[data-planning-tasks]');
+      task.classList.remove('is-dragging');
+      draggedTask = null;
+      draggedTaskPointerId = null;
+      if (!phase || !holder) return;
+
+      const taskIds = [...holder.querySelectorAll('[data-planning-task]')]
+        .map((row) => row.dataset.planningTask)
+        .filter(Boolean);
+      if (taskIds.join(',') === taskOrderBeforeDrag) return;
+      window.clearTimeout(taskOrderTimer);
+      taskOrderTimer = window.setTimeout(() => {
+        saveFragment('/brautpaar/planung/aufgaben-reihenfolge', csrf, stateOf(phase), {
+          phase_id: phase.dataset.planningPhase,
+          'task_ids[]': taskIds,
+        });
+      }, 400);
+    };
+
+    planningList.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0) return;
+      const handle = event.target.closest('[data-planning-task-handle]');
+      draggedTask = handle?.closest('[data-planning-task]') || null;
+      if (!draggedTask) return;
+      event.preventDefault();
+      draggedTaskPointerId = event.pointerId;
+      taskOrderBeforeDrag = [...draggedTask.parentElement.querySelectorAll('[data-planning-task]')]
+        .map((row) => row.dataset.planningTask)
+        .join(',');
+      draggedTask.classList.add('is-dragging');
+      handle.setPointerCapture?.(event.pointerId);
+    });
+
+    planningList.addEventListener('pointermove', (event) => {
+      if (!draggedTask || event.pointerId !== draggedTaskPointerId) return;
+      const target = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-planning-task]');
+      const holder = draggedTask.closest('[data-planning-tasks]');
+      if (!target || target === draggedTask || target.closest('[data-planning-tasks]') !== holder) return;
+      const box = target.getBoundingClientRect();
+      if (event.clientY > box.top + box.height / 2) target.after(draggedTask); else target.before(draggedTask);
+    });
+
+    planningList.addEventListener('pointerup', finishTaskDrag);
+    planningList.addEventListener('pointercancel', finishTaskDrag);
+
     // Pfeiltasten und Ziehen loesen mehrere Ereignisse aus; nur die Endlage wird gesichert.
     let orderTimer = null;
     planningList.addEventListener('rows-reordered', (event) => {

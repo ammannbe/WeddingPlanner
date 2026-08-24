@@ -347,7 +347,7 @@ th { background: var(--paper-deep); font-size: .7rem; letter-spacing: .08em; tex
 .repeatable-row.is-dragging { opacity: .45; border-style: dashed; }
 .row-sort { display: flex; gap: .3rem; align-items: center; margin-bottom: .6rem; }
 .row-sort .icon-button { width: 26px; height: 26px; font-size: .8rem; }
-.sort-grip { padding: .1rem .35rem; color: var(--ink-soft); font-size: 1.1rem; line-height: 1; cursor: grab; user-select: none; }
+.sort-grip { padding: .1rem .35rem; margin: 0 0 0 -0.35rem; color: var(--ink-soft); font-size: 1.1rem; line-height: 1; cursor: grab; user-select: none; }
 .sort-grip:active { cursor: grabbing; }
 .person-rows { display: grid; gap: .5rem; }
 .person-row { display: flex; gap: .5rem; align-items: center; }
@@ -390,7 +390,12 @@ th { background: var(--paper-deep); font-size: .7rem; letter-spacing: .08em; tex
 .badge-muted { color: var(--ink-soft); background: rgba(94, 70, 54, .1); }
 .badge-role { color: #6b4b12; background: rgba(242, 199, 106, .3); }
 .planning-phase:not(:first-child) { margin-top: 1rem; }
-.planning-phase .planning-task { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-bottom: .5rem; padding-left: .6rem; border-left: 0.4rem solid var(--status-todo); }
+.planning-phase .planning-task { position: relative; display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-bottom: .5rem; padding-left: .6rem; border-left: 0.4rem solid var(--status-todo); }
+.planning-task-sort-grip { position: absolute; top: 0; bottom: 0; left: -.4rem; width: calc(.4rem + .6rem); cursor: grab; touch-action: none; user-select: none; }
+.planning-task-sort-grip::after { content: '⠿'; position: absolute; top: 50%; left: 50%; color: currentColor; font-size: .72rem; line-height: 1; opacity: 0; transform: translate(-50%, -50%); transition: opacity .15s; }
+.planning-task:hover .planning-task-sort-grip::after, .planning-task-sort-grip:active::after { opacity: .72; }
+.planning-task-sort-grip:active { cursor: grabbing; }
+.planning-task.is-dragging { opacity: .55; }
 .planning-task .field { flex: 0 0 auto; margin: 0; }
 .planning-task .planning-task-title { flex: 1 1 26%; min-width: 11rem; }
 .planning-task .planning-task-note { flex: 2 1 46%; min-width: 14rem; }
