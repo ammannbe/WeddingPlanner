@@ -266,7 +266,7 @@ input:focus, textarea:focus { border-color: var(--gold); box-shadow: 0 0 0 3px r
 .attendance-details .choice { font-weight: 400; }
 .attendance-details .choice span { font-weight: 400; }
 .attendance-details { margin-top: 1.3rem; padding-top: 1.3rem; border-top: 1px solid rgba(94, 70, 54, .12); }
-.attendance-details label, .stack-form > label, .inline-admin-form label { display: block; margin: 1rem 0; font-weight: 650; }
+.attendance-details label:not(.choice), .stack-form > label, .inline-admin-form label { display: block; margin: 1rem 0; font-weight: 650; }
 .field-label { margin-bottom: .25rem; font-weight: 650; }
 .submit-panel { padding: 1.8rem; border-radius: var(--radius); background: rgba(217, 155, 40, .12); }
 .submit-panel .button { width: 100%; margin-top: 1rem; }
