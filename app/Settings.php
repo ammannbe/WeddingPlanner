@@ -63,7 +63,7 @@ final class Settings
     /** @return array<int, string> */
     public static function locationFields(): array
     {
-        return ['time', 'title', 'name', 'address', 'map_url'];
+        return ['time', 'title', 'name', 'address', 'map_url', 'note'];
     }
 
     /** @return array<string, array{label:string, type:string, hint?:string}> */
@@ -157,8 +157,9 @@ final class Settings
                 continue;
             }
             foreach ($entry as $field => $value) {
-                if (text_length($value) > 300) {
-                    $errors[] = 'Ein Programmpunkt enthält einen zu langen Wert (maximal 300 Zeichen).';
+                $max = $field === 'note' ? 2000 : 300;
+                if (text_length($value) > $max) {
+                    $errors[] = sprintf('Ein Programmpunkt enthält einen zu langen Wert (maximal %d Zeichen).', $max);
                     return '[]';
                 }
                 if ($field === 'map_url' && $value !== '' && !self::isSafeUrl($value)) {

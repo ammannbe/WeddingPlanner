@@ -528,9 +528,144 @@ try {
     if ($path === '/brautpaar/planung/speichern' && request_method() === 'POST') {
         require_post();
         Auth::requireAdmin();
-        savePlanningTasks((array) ($_POST['tasks'] ?? []), true);
+        $taskId = (int) filter_var($_POST['only_task_id'] ?? 0, FILTER_VALIDATE_INT);
+        $tasks = (array) ($_POST['tasks'] ?? []);
+        if ($taskId > 0) {
+            savePlanningTasks(array_intersect_key($tasks, [$taskId => null]), false, '/brautpaar/planung', true);
+            flash('success', 'Die Aufgabe wurde gespeichert.');
+            redirect('/brautpaar/planung');
+        }
+        savePlanningTasks($tasks, true);
         flash('success', 'Die Planung wurde gespeichert.');
         redirect('/brautpaar/planung');
+    }
+
+    if ($path === '/brautpaar/packliste' && request_method() === 'GET') {
+        Auth::requireAdmin();
+        view('admin_packing', [
+            'groups' => Packing::groupsWithItems(),
+            'counts' => Packing::counts(),
+        ], 'Packliste');
+        exit;
+    }
+
+    if ($path === '/brautpaar/packliste/gruppe/neu' && request_method() === 'POST') {
+        require_post();
+        Auth::requireAdmin();
+        $title = trim((string) ($_POST['title'] ?? ''));
+        if ($title === '' || text_length($title) > 190) {
+            flash('error', 'Bitte eine Bezeichnung mit höchstens 190 Zeichen angeben.');
+            redirect('/brautpaar/packliste');
+        }
+        $insert = Database::connection()->prepare(
+            'INSERT INTO packing_groups (title, sort_order) VALUES (:title, :sort_order)'
+        );
+        $insert->execute(['title' => $title, 'sort_order' => Packing::nextGroupSortOrder()]);
+        flash('success', 'Die Gruppe wurde angelegt.');
+        redirect('/brautpaar/packliste');
+    }
+
+    if ($path === '/brautpaar/packliste/gruppe/loeschen' && request_method() === 'POST') {
+        require_post();
+        Auth::requireAdmin();
+        $groupId = (int) filter_var($_POST['group_id'] ?? 0, FILTER_VALIDATE_INT);
+        $delete = Database::connection()->prepare('DELETE FROM packing_groups WHERE id = :id');
+        $delete->execute(['id' => $groupId]);
+        flash('success', 'Die Gruppe und ihre Einträge wurden gelöscht.');
+        redirect('/brautpaar/packliste');
+    }
+
+    if ($path === '/brautpaar/packliste/eintrag/neu' && request_method() === 'POST') {
+        require_post();
+        Auth::requireAdmin();
+        $groupId = (int) filter_var($_POST['group_id'] ?? 0, FILTER_VALIDATE_INT);
+        $title = trim((string) ($_POST['title'] ?? ''));
+        if ($groupId <= 0 || !Packing::groupExists($groupId) || $title === '' || text_length($title) > 190) {
+            flash('error', 'Bitte eine Gruppe und eine Bezeichnung mit höchstens 190 Zeichen wählen.');
+            redirect('/brautpaar/packliste');
+        }
+        $insert = Database::connection()->prepare(
+            'INSERT INTO packing_items (group_id, title, sort_order) VALUES (:group_id, :title, :sort_order)'
+        );
+        $insert->execute([
+            'group_id' => $groupId,
+            'title' => $title,
+            'sort_order' => Packing::nextItemSortOrder($groupId),
+        ]);
+        flash('success', 'Der Eintrag wurde hinzugefügt.');
+        redirect('/brautpaar/packliste');
+    }
+
+    if ($path === '/brautpaar/packliste/eintrag/loeschen' && request_method() === 'POST') {
+        require_post();
+        Auth::requireAdmin();
+        $itemId = (int) filter_var($_POST['item_id'] ?? 0, FILTER_VALIDATE_INT);
+        $delete = Database::connection()->prepare('DELETE FROM packing_items WHERE id = :id');
+        $delete->execute(['id' => $itemId]);
+        flash('success', 'Der Eintrag wurde gelöscht.');
+        redirect('/brautpaar/packliste');
+    }
+
+    if ($path === '/brautpaar/packliste/speichern' && request_method() === 'POST') {
+        require_post();
+        Auth::requireAdmin();
+        savePackingList((array) ($_POST['items'] ?? []), (array) ($_POST['groups'] ?? []));
+        flash('success', 'Die Packliste wurde gespeichert.');
+        redirect('/brautpaar/packliste');
+    }
+
+    // Einzelne Einträge speichern ohne Seitenwechsel; Antwort als JSON für das Skript.
+    if ($path === '/brautpaar/packliste/eintrag' && request_method() === 'POST') {
+        require_post();
+        Auth::requireAdmin();
+        header('Content-Type: application/json; charset=utf-8');
+
+        $itemId = (int) filter_var($_POST['item_id'] ?? 0, FILTER_VALIDATE_INT);
+        if ($itemId <= 0 || !Packing::itemExists($itemId)) {
+            http_response_code(404);
+            echo json_encode(['error' => 'Der Eintrag wurde nicht gefunden.']);
+            exit;
+        }
+
+        if (array_key_exists('title', $_POST)) {
+            $title = trim((string) $_POST['title']);
+            if ($title === '' || text_length($title) > 190) {
+                http_response_code(422);
+                echo json_encode(['error' => 'Einträge brauchen eine Bezeichnung mit höchstens 190 Zeichen.']);
+                exit;
+            }
+            Packing::updateItemTitle($itemId, $title);
+        }
+        if (array_key_exists('packed', $_POST)) {
+            Packing::updateItemPacked($itemId, (string) $_POST['packed'] === '1');
+        }
+
+        echo json_encode(['ok' => true] + Packing::counts());
+        exit;
+    }
+
+    if ($path === '/brautpaar/packliste/gruppe' && request_method() === 'POST') {
+        require_post();
+        Auth::requireAdmin();
+        header('Content-Type: application/json; charset=utf-8');
+
+        $groupId = (int) filter_var($_POST['group_id'] ?? 0, FILTER_VALIDATE_INT);
+        if ($groupId <= 0 || !Packing::groupExists($groupId)) {
+            http_response_code(404);
+            echo json_encode(['error' => 'Die Gruppe wurde nicht gefunden.']);
+            exit;
+        }
+
+        $title = trim((string) ($_POST['title'] ?? ''));
+        if ($title === '' || text_length($title) > 190) {
+            http_response_code(422);
+            echo json_encode(['error' => 'Gruppen brauchen eine Bezeichnung mit höchstens 190 Zeichen.']);
+            exit;
+        }
+        Packing::updateGroupTitle($groupId, $title);
+
+        echo json_encode(['ok' => true, 'title' => $title]);
+        exit;
     }
 
     if ($path === '/brautpaar/einstellungen/qr-rechnung' && request_method() === 'POST') {
@@ -1081,12 +1216,14 @@ function requirePlanningHelper(): void
 }
 
 /**
- * Übernimmt Status und Notiz je Aufgabe; die Reihenfolge nur im Brautpaar-Bereich.
+ * Übernimmt Status und Notiz je Aufgabe; Bezeichnung und Reihenfolge nur im Brautpaar-Bereich.
  *
  * @param array<int|string, mixed> $rows
  */
-function savePlanningTasks(array $rows, bool $applyOrder): void
+function savePlanningTasks(array $rows, bool $applyOrder, ?string $redirectPath = null, bool $saveTitles = false): void
 {
+    $redirectPath ??= $applyOrder ? '/brautpaar/planung' : '/planung';
+    $saveTitles = $saveTitles || $applyOrder;
     $pdo = Database::connection();
     $pdo->beginTransaction();
     try {
@@ -1105,20 +1242,20 @@ function savePlanningTasks(array $rows, bool $applyOrder): void
             if (text_length($note) > 2000) {
                 $pdo->rollBack();
                 flash('error', 'Eine Notiz ist zu lang (maximal 2000 Zeichen).');
-                redirect($applyOrder ? '/brautpaar/planung' : '/planung');
+                redirect($redirectPath);
             }
             if (!Planning::updateProgress($taskId, (string) ($row['status'] ?? 'todo'), $note)) {
                 $pdo->rollBack();
                 flash('error', 'Ein Status ist ungültig.');
-                redirect($applyOrder ? '/brautpaar/planung' : '/planung');
+                redirect($redirectPath);
             }
 
-            if ($applyOrder) {
+            if ($saveTitles) {
                 $title = trim((string) ($row['title'] ?? ''));
                 if ($title === '' || text_length($title) > 190) {
                     $pdo->rollBack();
                     flash('error', 'Aufgaben brauchen eine Bezeichnung mit höchstens 190 Zeichen.');
-                    redirect('/brautpaar/planung');
+                    redirect($redirectPath);
                 }
                 $update = $pdo->prepare('UPDATE planning_tasks SET title = :title WHERE id = :id');
                 $update->execute(['title' => $title, 'id' => $taskId]);
@@ -1144,6 +1281,66 @@ function savePlanningTasks(array $rows, bool $applyOrder): void
             }
             Planning::applyOrder('planning_tasks', $orderedIds);
             Planning::applyOrder('planning_phases', $phaseIds);
+        }
+        $pdo->commit();
+    } catch (Throwable $exception) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        throw $exception;
+    }
+}
+
+/**
+ * Übernimmt Bezeichnungen, Packstatus und Reihenfolge der gesamten Packliste.
+ *
+ * @param array<int|string, mixed> $itemRows
+ * @param array<int|string, mixed> $groupRows
+ */
+function savePackingList(array $itemRows, array $groupRows): void
+{
+    $pdo = Database::connection();
+    $pdo->beginTransaction();
+    try {
+        $updateItem = $pdo->prepare(
+            'UPDATE packing_items SET title = :title, packed = :packed, sort_order = :sort_order WHERE id = :id'
+        );
+        $position = 10;
+        foreach ($itemRows as $itemId => $row) {
+            $itemId = (int) $itemId;
+            if ($itemId <= 0 || !is_array($row)) {
+                continue;
+            }
+            $title = trim((string) ($row['title'] ?? ''));
+            if ($title === '' || text_length($title) > 190) {
+                $pdo->rollBack();
+                flash('error', 'Einträge brauchen eine Bezeichnung mit höchstens 190 Zeichen.');
+                redirect('/brautpaar/packliste');
+            }
+            $updateItem->execute([
+                'title' => $title,
+                'packed' => ($row['packed'] ?? '') === '1' ? 1 : 0,
+                'sort_order' => $position,
+                'id' => $itemId,
+            ]);
+            $position += 10;
+        }
+
+        $updateGroup = $pdo->prepare('UPDATE packing_groups SET title = :title, sort_order = :sort_order WHERE id = :id');
+        $position = 10;
+        foreach ($groupRows as $groupId => $row) {
+            $groupId = (int) $groupId;
+            if ($groupId <= 0 || !is_array($row)) {
+                continue;
+            }
+            $title = trim((string) ($row['title'] ?? ''));
+            if ($title === '' || text_length($title) > 190) {
+                $pdo->rollBack();
+                flash('error', 'Gruppen brauchen eine Bezeichnung mit höchstens 190 Zeichen.');
+                redirect('/brautpaar/packliste');
+            }
+            $updateGroup->execute(['title' => $title, 'sort_order' => $position, 'id' => $groupId]);
+            $position += 10;
         }
         $pdo->commit();
     } catch (Throwable $exception) {

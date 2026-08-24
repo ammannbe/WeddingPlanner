@@ -24,6 +24,7 @@ const expected = [
   'templates/admin_settings.php', 'templates/admin_guests.php',
   'templates/admin_guest_detail.php', 'templates/admin_program.php', 'app/Settings.php',
   'templates/admin_planning.php', 'templates/planning.php', 'app/Planning.php',
+  'templates/admin_packing.php', 'app/Packing.php',
   'app/QrCode.php', 'app/SwissQrBill.php',
   'web/assets/fonts/allura-latin-400-normal.woff2',
   'web/assets/fonts/cormorant-garamond-latin-400-normal.woff2',
@@ -51,7 +52,7 @@ assert(!publicFiles.some((file) => file.endsWith('.sql')), 'SQL-Dateien dürfen 
 const index = fs.readFileSync(path.join(root, 'web/index.php'), 'utf8');
 for (const route of ['/anmeldung', '/wunschliste', '/pinnwand', '/schnappschuesse', '/menu', '/brautpaar',
   '/brautpaar/einstellungen', '/brautpaar/gaeste', '/brautpaar/passwort', '/brautpaar/programm',
-  '/brautpaar/planung', '/planung']) {
+  '/brautpaar/planung', '/planung', '/brautpaar/packliste']) {
   assert(index.includes(`'${route}'`), `Route fehlt: ${route}`);
 }
 const phpSource = files.filter((file) => file.endsWith('.php')).map((file) => fs.readFileSync(file, 'utf8')).join('\n');
@@ -67,6 +68,8 @@ const schema = fs.readFileSync(path.join(root, 'database/schema.sql'), 'utf8');
 assert(!schema.includes('privacy_purges'), 'Die automatische Datenlöschung wurde entfernt');
 assert(schema.includes('CREATE TABLE IF NOT EXISTS planning_phases'), 'Planungsabschnitte fehlen im Schema');
 assert(schema.includes('CREATE TABLE IF NOT EXISTS planning_tasks'), 'Planungsaufgaben fehlen im Schema');
+assert(schema.includes('CREATE TABLE IF NOT EXISTS packing_groups'), 'Packlistengruppen fehlen im Schema');
+assert(schema.includes('CREATE TABLE IF NOT EXISTS packing_items'), 'Packlisteneinträge fehlen im Schema');
 assert(index.includes('requirePlanningHelper'), 'Die Planung ist nicht gegen normale Gäste geschützt');
 assert(phpSource.includes('photos_download_release_at'), 'Eigenes Zeitfenster für den Fotodownload fehlt');
 assert(schema.includes('reservation_limit SMALLINT UNSIGNED NULL'), 'Optionale Reservationsanzahl fehlt im Schema');

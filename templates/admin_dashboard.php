@@ -21,6 +21,7 @@
     <a class="feature-card" href="/brautpaar/gaeste"><h2>Gäste</h2><p>Haushalte und Personen verwalten</p></a>
     <a class="feature-card" href="/brautpaar/programm"><h2>Programm</h2><p>Ablauf, Orte und interne Punkte</p></a>
     <a class="feature-card" href="/brautpaar/planung"><h2>Planung</h2><p>Aufgaben nach Zeitabschnitten</p></a>
+    <a class="feature-card" href="/brautpaar/packliste"><h2>Packliste</h2><p>Was am Hochzeitstag mitmuss</p></a>
     <a class="feature-card" href="/brautpaar/einstellungen"><h2>Einstellungen</h2><p>Namen, Termine und Bankverbindung</p></a>
 </section>
 

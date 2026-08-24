@@ -148,13 +148,28 @@
       if (emptyHint) emptyHint.hidden = list.querySelectorAll('[data-repeatable-row]').length > 0;
     };
 
-    container.querySelector('[data-repeatable-add]')?.addEventListener('click', () => {
+    const buildRow = () => {
       const holder = document.createElement('div');
       holder.innerHTML = template.innerHTML.replaceAll('__index__', String(nextIndex));
       nextIndex += 1;
-      const row = holder.firstElementChild;
+      return holder.firstElementChild;
+    };
+
+    container.querySelector('[data-repeatable-add]')?.addEventListener('click', () => {
+      const row = buildRow();
       if (!row) return;
       list.append(row);
+      syncEmpty();
+      row.querySelector('input')?.focus();
+    });
+
+    list.addEventListener('click', (event) => {
+      const insert = event.target.closest('[data-repeatable-insert-before]');
+      const reference = insert?.closest('[data-repeatable-row]');
+      if (!reference) return;
+      const row = buildRow();
+      if (!row) return;
+      reference.before(row);
       syncEmpty();
       row.querySelector('input')?.focus();
     });
@@ -181,6 +196,121 @@
     form.addEventListener('submit', (event) => {
       if (!window.confirm(form.dataset.confirm)) event.preventDefault();
     });
+  });
+
+  const packingList = document.querySelector('[data-packing-list]');
+  if (packingList) {
+    const csrf = packingList.querySelector('input[name="_csrf"]')?.value || '';
+    const packedOut = document.querySelector('[data-packing-packed]');
+    const totalOut = document.querySelector('[data-packing-total]');
+
+    const save = async (url, state, fields) => {
+      const body = new URLSearchParams({ _csrf: csrf, ...fields });
+      if (state) { state.textContent = 'Speichert …'; state.className = 'save-state is-pending'; }
+      try {
+        const response = await fetch(url, {
+          method: 'POST',
+          body,
+          headers: { 'X-Requested-With': 'fetch' },
+          credentials: 'same-origin',
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || 'Speichern fehlgeschlagen.');
+        if (packedOut && typeof data.packed === 'number') packedOut.textContent = String(data.packed);
+        if (totalOut && typeof data.total === 'number') totalOut.textContent = String(data.total);
+        if (state) { state.textContent = 'Gespeichert'; state.className = 'save-state is-done'; }
+        window.setTimeout(() => { if (state) state.textContent = ''; }, 1600);
+        return true;
+      } catch (error) {
+        if (state) { state.textContent = error.message; state.className = 'save-state is-error'; }
+        return false;
+      }
+    };
+
+    const saveItem = (row, fields) => save(
+      '/brautpaar/packliste/eintrag',
+      row.querySelector('[data-packing-state]'),
+      { item_id: row.dataset.packingItem, ...fields },
+    );
+
+    packingList.addEventListener('change', (event) => {
+      const box = event.target.closest('input[type="checkbox"]');
+      const row = box?.closest('[data-packing-item]');
+      if (!row) return;
+      row.classList.toggle('is-packed', box.checked);
+      saveItem(row, { packed: box.checked ? '1' : '0' });
+    });
+
+    // Titel erst beim Verlassen des Feldes sichern, damit nicht jeder Tastendruck eine Anfrage auslöst.
+    packingList.addEventListener('focusout', (event) => {
+      const field = event.target.closest('input[type="text"]');
+      if (!field) return;
+      const title = field.value.trim();
+      if (title === '' || title === field.dataset.savedTitle) return;
+
+      const row = field.closest('[data-packing-item]');
+      const group = field.closest('[data-packing-group]');
+      if (row) {
+        field.dataset.savedTitle = title;
+        saveItem(row, { title });
+        return;
+      }
+      // Nur das Bezeichnungsfeld der Gruppe, nicht das Feld für neue Einträge.
+      if (!group || !field.closest('.planning-phase-title')) return;
+      field.dataset.savedTitle = title;
+      const head = group.querySelector('.planning-phase-head');
+      save('/brautpaar/packliste/gruppe', head?.querySelector('[data-packing-state]'), {
+        group_id: group.dataset.packingGroup,
+        title,
+      }).then((saved) => {
+        const legend = group.querySelector('[data-packing-group-legend]');
+        if (saved && legend) legend.textContent = title;
+      });
+    });
+
+    packingList.querySelectorAll('[data-packing-item] input[type="text"], .planning-phase-title input').forEach((field) => {
+      field.dataset.savedTitle = field.value.trim();
+      field.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') { event.preventDefault(); field.blur(); }
+      });
+    });
+  }
+
+  document.querySelectorAll('[data-tabs]').forEach((bar) => {
+    const tabs = [...bar.querySelectorAll('[data-tab-target]')];
+    const activate = (tab) => {
+      tabs.forEach((other) => {
+        const panel = document.getElementById(other.dataset.tabTarget);
+        const active = other === tab;
+        other.classList.toggle('is-active', active);
+        other.setAttribute('aria-selected', String(active));
+        if (panel) panel.hidden = !active;
+      });
+    };
+    bar.addEventListener('click', (event) => {
+      const tab = event.target.closest('[data-tab-target]');
+      if (tab) activate(tab);
+    });
+    activate(tabs.find((tab) => tab.getAttribute('aria-selected') === 'true') || tabs[0]);
+  });
+
+  /** Speichert das Formular, in dem gerade gearbeitet wird, sonst das Hauptformular der Seite. */
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 's' || !(event.ctrlKey || event.metaKey) || event.altKey) return;
+
+    const isSaveForm = (form) => form
+      && !form.hidden
+      && !form.classList.contains('logout-form')
+      && form.querySelector('button[type="submit"], button:not([type])');
+
+    const forms = [...document.querySelectorAll('#main form')].filter(isSaveForm);
+    const active = document.activeElement;
+    const form = forms.includes(active?.form) ? active.form
+      : forms.find((candidate) => candidate.hasAttribute('data-save-form')) || forms[0];
+    if (!form) return;
+
+    event.preventDefault();
+    if (form.requestSubmit) form.requestSubmit(); else form.submit();
   });
 
   const stage = document.querySelector('[data-wall-stage]');

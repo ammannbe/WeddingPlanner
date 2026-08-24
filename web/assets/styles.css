@@ -401,6 +401,24 @@ th { background: var(--paper-deep); font-size: .7rem; letter-spacing: .08em; tex
 .planning-add { display: flex; gap: .5rem; align-items: center; margin-top: .8rem; }
 .planning-add input { flex: 1; min-width: 0; }
 .planning-add .button { min-height: 36px; padding: .4rem 1rem; font-size: .85rem; }
+.planning-task-save { flex: 0 0 auto; min-height: 34px; padding: .35rem .85rem; font-size: .8rem; }
+.planning-form { margin-bottom: 3rem; }
+
+.tab-bar { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: 1.2rem; border-bottom: 1px solid rgba(94, 70, 54, .14); }
+.tab { padding: .55rem 1.1rem; border: 0; border-bottom: 2px solid transparent; color: var(--ink-soft); background: transparent; font: inherit; font-size: .88rem; font-weight: 700; cursor: pointer; }
+.tab.is-active { color: var(--ink); border-bottom-color: var(--gold); }
+
+.packing-item { display: flex; gap: .5rem; align-items: center; margin-bottom: .5rem; padding-left: .6rem; border-left: 3px solid rgba(94, 70, 54, .18); }
+.packing-item.is-packed { border-left-color: var(--success); }
+.packing-item-check { flex: 0 0 auto; margin: 0; }
+.packing-item-title { flex: 1 1 auto; min-width: 0; margin: 0; }
+.save-state { flex: 0 0 auto; min-width: 6.5rem; font-size: .75rem; text-align: right; }
+.planning-phase-head .save-state { margin-left: auto; }
+.save-state.is-pending { color: var(--ink-soft); }
+.save-state.is-done { color: var(--success); }
+.save-state.is-error { color: var(--danger); }
+.row-insert { margin-left: auto; font-size: .8rem; }
+.timeline-note { color: var(--ink-soft); font-size: .88rem; }
 .role-badges { display: flex; flex-wrap: wrap; gap: .35rem; margin: 0; }
 .timeline-item.is-internal { opacity: .85; }
 .timeline-item.is-internal h2 { display: flex; flex-wrap: wrap; gap: .5rem; align-items: baseline; }

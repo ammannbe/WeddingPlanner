@@ -11,7 +11,7 @@ $taskTotal = array_sum(array_map(static fn(array $phase): int => count($phase['t
     <p><?= count($phases) ?> Zeitabschnitt<?= count($phases) === 1 ? '' : 'e' ?> · <?= (int) $taskTotal ?> Aufgabe<?= (int) $taskTotal === 1 ? '' : 'n' ?></p>
 </section>
 
-<form class="stacked-form reveal-up" action="/brautpaar/planung/notizen" method="post">
+<form class="planning-form stacked-form reveal-up" action="/brautpaar/planung/notizen" method="post">
     <input type="hidden" name="_csrf" value="<?= h(Csrf::token()) ?>">
     <label class="field">
         <span class="field-label">Allgemeine Notizen</span>
@@ -39,7 +39,7 @@ $taskTotal = array_sum(array_map(static fn(array $phase): int => count($phase['t
 <?php if (!$phases): ?>
     <p class="empty-hint reveal-up">Noch keine Zeitabschnitte erfasst. Legt zuerst einen Abschnitt an.</p>
 <?php else: ?>
-<form class="settings-form reveal-up" data-repeatable="phases" data-repeatable-sortable action="/brautpaar/planung/speichern" method="post">
+<form class="settings-form reveal-up" data-save-form data-repeatable="phases" data-repeatable-sortable action="/brautpaar/planung/speichern" method="post">
     <input type="hidden" name="_csrf" value="<?= h(Csrf::token()) ?>">
     <div data-repeatable-list>
         <?php foreach ($phases as $phase): ?>
@@ -81,6 +81,7 @@ $taskTotal = array_sum(array_map(static fn(array $phase): int => count($phase['t
                             <span class="sr-only">Notiz</span>
                             <input type="text" name="tasks[<?= (int) $task['id'] ?>][note]" maxlength="2000" placeholder="Notiz" value="<?= h($task['note'] ?? '') ?>">
                         </label>
+                        <button class="button button-secondary planning-task-save" type="submit" name="only_task_id" value="<?= (int) $task['id'] ?>">Speichern</button>
                         <button class="icon-button" type="submit" form="delete-task-<?= (int) $task['id'] ?>" aria-label="Aufgabe löschen">×</button>
                     </div>
                 <?php endforeach; ?>
