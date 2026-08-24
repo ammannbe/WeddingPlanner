@@ -198,6 +198,15 @@
     });
   });
 
+  // Auf Touchgeraeten oeffnet der geo:-Link die installierte Karten-App, sonst bleibt es bei OpenStreetMap.
+  if (window.matchMedia('(hover: none) and (pointer: coarse)').matches) {
+    document.querySelectorAll('a[data-geo-url]').forEach((link) => {
+      link.href = link.dataset.geoUrl;
+      link.removeAttribute('target');
+      link.removeAttribute('rel');
+    });
+  }
+
   const packingList = document.querySelector('[data-packing-list]');
   if (packingList) {
     const csrf = packingList.querySelector('input[name="_csrf"]')?.value || '';

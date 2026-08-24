@@ -30,7 +30,7 @@
                         <label class="field"><span class="field-label">Titel</span><input type="text" name="locations[<?= (int) $index ?>][title]" maxlength="300" value="<?= h($location['title'] ?? '') ?>"></label>
                         <label class="field"><span class="field-label">Ort</span><input type="text" name="locations[<?= (int) $index ?>][name]" maxlength="300" value="<?= h($location['name'] ?? '') ?>"></label>
                         <label class="field"><span class="field-label">Adresse</span><input type="text" name="locations[<?= (int) $index ?>][address]" maxlength="300" value="<?= h($location['address'] ?? '') ?>"></label>
-                        <label class="field field-wide"><span class="field-label">Kartenlink</span><input type="url" name="locations[<?= (int) $index ?>][map_url]" maxlength="300" value="<?= h($location['map_url'] ?? '') ?>"></label>
+                        <label class="field field-wide"><span class="field-label">Kartenlink <span class="field-hint">https-Adresse oder Koordinaten, z. B. 47.3769, 8.5417</span></span><input type="text" inputmode="url" name="locations[<?= (int) $index ?>][map_url]" maxlength="300" value="<?= h($location['map_url'] ?? '') ?>"></label>
                         <label class="field field-wide"><span class="field-label">Notiz</span><textarea name="locations[<?= (int) $index ?>][note]" rows="2" maxlength="2000" placeholder="Ergänzende Hinweise zu diesem Punkt"><?= h($location['note'] ?? '') ?></textarea></label>
                     </div>
                     <label class="checkbox-row">
@@ -54,7 +54,7 @@
                     <label class="field"><span class="field-label">Titel</span><input type="text" name="locations[__index__][title]" maxlength="300"></label>
                     <label class="field"><span class="field-label">Ort</span><input type="text" name="locations[__index__][name]" maxlength="300"></label>
                     <label class="field"><span class="field-label">Adresse</span><input type="text" name="locations[__index__][address]" maxlength="300"></label>
-                    <label class="field field-wide"><span class="field-label">Kartenlink</span><input type="url" name="locations[__index__][map_url]" maxlength="300"></label>
+                    <label class="field field-wide"><span class="field-label">Kartenlink <span class="field-hint">https-Adresse oder Koordinaten, z. B. 47.3769, 8.5417</span></span><input type="text" inputmode="url" name="locations[__index__][map_url]" maxlength="300"></label>
                     <label class="field field-wide"><span class="field-label">Notiz</span><textarea name="locations[__index__][note]" rows="2" maxlength="2000" placeholder="Ergänzende Hinweise zu diesem Punkt"></textarea></label>
                 </div>
                 <label class="checkbox-row">
@@ -90,7 +90,7 @@
                         <h2><?= h($location['title'] ?? '') ?><?php if ($isInternal): ?> <span class="badge badge-role">Intern</span><?php endif; ?></h2>
                         <?php if (!empty($location['name']) || !empty($location['address'])): ?><p><?= h($location['name'] ?? '') ?><?= !empty($location['name']) && !empty($location['address']) ? '<br>' : '' ?><?= h($location['address'] ?? '') ?></p><?php endif; ?>
                         <?php if (!empty($location['note'])): ?><p class="timeline-note"><?= nl2br(h($location['note'])) ?></p><?php endif; ?>
-                        <?php if (!empty($location['map_url'])): ?><a class="text-link" href="<?= h($location['map_url']) ?>" target="_blank" rel="noopener noreferrer">In Karten öffnen →</a><?php endif; ?>
+                        <?= map_link((string) ($location['map_url'] ?? '')) ?>
                     </div>
                 </article>
             <?php endforeach; ?>

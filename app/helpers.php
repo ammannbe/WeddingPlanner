@@ -209,6 +209,42 @@ function set_content_settings(array $values): void
     reset_content_setting_cache();
 }
 
+/**
+ * Kartenlink eines Programmpunkts: entweder eine fertige URL oder Koordinaten.
+ * Bei Koordinaten wird auf dem Handy die Karten-App (geo:) und sonst OpenStreetMap geöffnet.
+ */
+function map_link(string $value): string
+{
+    $value = trim($value);
+    if ($value === '') {
+        return '';
+    }
+
+    $coordinates = Settings::parseCoordinates($value);
+    if ($coordinates === null) {
+        return sprintf(
+            '<a class="text-link" href="%s" target="_blank" rel="noopener noreferrer">Karte öffnen →</a>',
+            h($value)
+        );
+    }
+
+    [$latitude, $longitude] = explode(',', $coordinates);
+    $osm = sprintf(
+        'https://www.openstreetmap.org/?mlat=%s&mlon=%s#map=17/%s/%s',
+        $latitude,
+        $longitude,
+        $latitude,
+        $longitude
+    );
+
+    return sprintf(
+        '<a class="text-link" href="%s" data-geo-url="geo:%s?q=%s" target="_blank" rel="noopener noreferrer">Karte öffnen →</a>',
+        h($osm),
+        h($coordinates),
+        h($coordinates)
+    );
+}
+
 function text_length(string $value): int
 {
     return mb_strlen($value, 'UTF-8');

@@ -162,9 +162,16 @@ final class Settings
                     $errors[] = sprintf('Ein Programmpunkt enthält einen zu langen Wert (maximal %d Zeichen).', $max);
                     return '[]';
                 }
-                if ($field === 'map_url' && $value !== '' && !self::isSafeUrl($value)) {
-                    $errors[] = 'Ein Kartenlink ist ungültig. Erlaubt sind nur https-Adressen.';
-                    return '[]';
+                if ($field === 'map_url' && $value !== '') {
+                    $coordinates = self::parseCoordinates($value);
+                    if ($coordinates !== null) {
+                        $entry[$field] = $coordinates;
+                        continue;
+                    }
+                    if (!self::isSafeUrl($value)) {
+                        $errors[] = 'Ein Kartenlink ist ungültig. Erlaubt sind nur https-Adressen oder Koordinaten wie "47.3769, 8.5417".';
+                        return '[]';
+                    }
                 }
             }
             $entry['public'] = ($row['public'] ?? '') === '1';
@@ -205,6 +212,25 @@ final class Settings
     {
         return filter_var($value, FILTER_VALIDATE_URL) !== false
             && str_starts_with(strtolower($value), 'https://');
+    }
+
+    /**
+     * Normalisiert "47.3769, 8.5417" zu "47.3769,8.5417"; null heisst: keine Koordinaten.
+     */
+    public static function parseCoordinates(string $value): ?string
+    {
+        $value = str_replace(["\u{00A0}", ';'], [' ', ','], trim($value));
+        if (!preg_match('/^(-?\d+(?:\.\d+)?)[,\s]\s*(-?\d+(?:\.\d+)?)$/', $value, $matches)) {
+            return null;
+        }
+
+        $latitude = (float) $matches[1];
+        $longitude = (float) $matches[2];
+        if (abs($latitude) > 90 || abs($longitude) > 180) {
+            return null;
+        }
+
+        return $latitude . ',' . $longitude;
     }
 
     /**
