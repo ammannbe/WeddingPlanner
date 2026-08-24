@@ -408,29 +408,45 @@
       if (row) saveRow(row);
     });
 
-    budgetList.addEventListener('rows-reordered', (event) => {
-      const itemIds = event.detail.rows.map((row) => row.dataset.budgetItem).filter(Boolean);
+    const saveOrder = () => {
+      const itemIds = [...(rows?.querySelectorAll('[data-budget-item]') || [])]
+        .map((row) => row.dataset.budgetItem)
+        .filter(Boolean);
       if (!itemIds.length) return;
       window.clearTimeout(orderTimer);
       orderTimer = window.setTimeout(() => {
         saveFragment('/brautpaar/budget/reihenfolge', csrf, listState, { 'item_ids[]': itemIds });
       }, 300);
-    });
+    };
+
+    budgetList.addEventListener('rows-reordered', saveOrder);
+
+    /** Legt den Posten serverseitig an und schiebt ihn danach an die gewünschte Stelle. */
+    const addRow = (reference) => {
+      if (!rowTemplate || !rows) return;
+      saveFragment('/brautpaar/budget/anlegen', csrf, listState, {}, (data) => {
+        const holder = document.createElement('div');
+        holder.innerHTML = rowTemplate.innerHTML.replaceAll('__id__', String(data.id));
+        const row = holder.firstElementChild;
+        row.querySelector('[data-budget-field="title"]').value = data.title;
+        if (reference) reference.before(row); else rows.append(row);
+        trackRow(row);
+        if (emptyHint) emptyHint.hidden = true;
+        updateTotals(data);
+        row.querySelector('[data-budget-field="title"]')?.select();
+        if (reference) saveOrder();
+      });
+    };
 
     budgetList.addEventListener('click', (event) => {
-      const add = event.target.closest('[data-budget-add]');
-      if (add && rowTemplate && rows) {
-        saveFragment('/brautpaar/budget/anlegen', csrf, listState, {}, (data) => {
-          const holder = document.createElement('div');
-          holder.innerHTML = rowTemplate.innerHTML.replaceAll('__id__', String(data.id));
-          const row = holder.firstElementChild;
-          row.querySelector('[data-budget-field="title"]').value = data.title;
-          rows.append(row);
-          trackRow(row);
-          if (emptyHint) emptyHint.hidden = true;
-          updateTotals(data);
-          row.querySelector('[data-budget-field="title"]')?.select();
-        });
+      if (event.target.closest('[data-budget-add]')) {
+        addRow(null);
+        return;
+      }
+
+      const insert = event.target.closest('[data-repeatable-insert-before]');
+      if (insert) {
+        addRow(insert.closest('[data-budget-item]'));
         return;
       }
 

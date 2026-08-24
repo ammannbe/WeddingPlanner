@@ -385,7 +385,7 @@ th { background: var(--paper-deep); font-size: .7rem; letter-spacing: .08em; tex
 .budget-sort { margin-bottom: .45rem; }
 .budget-sort .sort-grip { touch-action: none; }
 .budget-item.is-dragging { opacity: .55; border-style: dashed; }
-.budget-sort .save-state { margin-left: auto; }
+.budget-sort .save-state { margin-right: auto; text-align: left; }
 .currency-input { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: stretch; }
 .currency-input > span { display: flex; align-items: center; padding: 0 .55rem; border: 1px solid rgba(94, 70, 54, .22); border-right: 0; border-radius: 10px 0 0 10px; color: var(--ink-soft); background: var(--paper-deep); font-size: .72rem; font-weight: 800; }
 .currency-input input { min-width: 0; border-radius: 0 10px 10px 0; }

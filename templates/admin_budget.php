@@ -28,6 +28,7 @@ declare(strict_types=1);
                     <button class="icon-button" type="button" data-repeatable-move="up" aria-label="Budgetposten nach oben verschieben">↑</button>
                     <button class="icon-button" type="button" data-repeatable-move="down" aria-label="Budgetposten nach unten verschieben">↓</button>
                     <span class="save-state" data-budget-state aria-live="polite"></span>
+                    <button class="link-button row-insert" type="button" data-repeatable-insert-before>Eintrag davor hinzufügen</button>
                 </div>
                 <div class="budget-item-grid">
                     <label class="field budget-title-field">
@@ -68,6 +69,7 @@ declare(strict_types=1);
             <button class="icon-button" type="button" data-repeatable-move="up" aria-label="Budgetposten nach oben verschieben">↑</button>
             <button class="icon-button" type="button" data-repeatable-move="down" aria-label="Budgetposten nach unten verschieben">↓</button>
             <span class="save-state" data-budget-state aria-live="polite"></span>
+            <button class="link-button row-insert" type="button" data-repeatable-insert-before>Eintrag davor hinzufügen</button>
         </div>
         <div class="budget-item-grid">
             <label class="field budget-title-field"><span class="field-label">Titel</span><input type="text" data-budget-field="title" maxlength="190" value="__title__" required></label>
