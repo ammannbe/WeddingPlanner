@@ -15,7 +15,7 @@ $taskTotal = array_sum(array_map(static fn(array $phase): int => count($phase['t
     <input type="hidden" name="_csrf" value="<?= h(Csrf::token()) ?>">
     <label class="field">
         <span class="field-label">Allgemeine Notizen</span>
-        <textarea name="notes" rows="4" maxlength="10000" placeholder="Was ihr euch merken wollt."><?= h($notes) ?></textarea>
+        <textarea class="planning-notes" name="notes" rows="12" maxlength="10000" placeholder="Was ihr euch merken wollt."><?= h($notes) ?></textarea>
     </label>
     <div class="form-actions">
         <button class="button button-secondary" type="submit">Notizen speichern</button>
