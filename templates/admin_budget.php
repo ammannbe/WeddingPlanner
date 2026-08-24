@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /** @var array<int, array<string, mixed>> $items */
-/** @var array{from:float, to:float} $totals */
+/** @var array{from:float, to:float, actual:float} $totals */
 ?>
 <section class="page-heading reveal-up">
     <p class="eyebrow">Brautpaar-Bereich</p>
@@ -14,6 +14,7 @@ declare(strict_types=1);
 <section class="budget-summary reveal-group" aria-label="Gesamtkosten">
     <article><span>Von</span><strong data-budget-total-from><?= h(Budget::formatAmount($totals['from'])) ?></strong></article>
     <article><span>Bis</span><strong data-budget-total-to><?= h(Budget::formatAmount($totals['to'])) ?></strong></article>
+    <article><span>Tatsächlich</span><strong data-budget-total-actual><?= h(Budget::formatAmount($totals['actual'])) ?></strong></article>
 </section>
 
 <section class="settings-form reveal-up" data-budget-list data-repeatable data-repeatable-sortable>
@@ -40,6 +41,10 @@ declare(strict_types=1);
                     <label class="field">
                         <span class="field-label">Preis bis</span>
                         <span class="currency-input"><span>CHF</span><input type="number" data-budget-field="amount_to" min="0" max="99999999.99" step="0.01" value="<?= h(number_format((float) $item['amount_to'], 2, '.', '')) ?>" required></span>
+                    </label>
+                    <label class="field">
+                        <span class="field-label">Tatsächlich</span>
+                        <span class="currency-input"><span>CHF</span><input type="number" data-budget-field="amount_actual" min="0" max="99999999.99" step="0.01" value="<?= h(number_format((float) $item['amount_actual'], 2, '.', '')) ?>" required></span>
                     </label>
                     <label class="field budget-note-field">
                         <span class="field-label">Notizen</span>
@@ -68,6 +73,7 @@ declare(strict_types=1);
             <label class="field budget-title-field"><span class="field-label">Titel</span><input type="text" data-budget-field="title" maxlength="190" value="__title__" required></label>
             <label class="field"><span class="field-label">Preis von</span><span class="currency-input"><span>CHF</span><input type="number" data-budget-field="amount_from" min="0" max="99999999.99" step="0.01" value="0.00" required></span></label>
             <label class="field"><span class="field-label">Preis bis</span><span class="currency-input"><span>CHF</span><input type="number" data-budget-field="amount_to" min="0" max="99999999.99" step="0.01" value="0.00" required></span></label>
+            <label class="field"><span class="field-label">Tatsächlich</span><span class="currency-input"><span>CHF</span><input type="number" data-budget-field="amount_actual" min="0" max="99999999.99" step="0.01" value="0.00" required></span></label>
             <label class="field budget-note-field"><span class="field-label">Notizen</span><textarea data-budget-field="note" maxlength="2000" rows="2"></textarea></label>
             <button class="icon-button budget-delete" type="button" data-budget-delete aria-label="Budgetposten löschen">×</button>
         </div>

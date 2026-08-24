@@ -61,23 +61,25 @@ final class Budget
     public static function items(): array
     {
         return Database::connection()->query(
-            'SELECT id, title, amount_from, amount_to, note, sort_order
+            'SELECT id, title, amount_from, amount_to, amount_actual, note, sort_order
              FROM budget_items ORDER BY sort_order, id'
         )->fetchAll();
     }
 
-    /** @return array{from:float, to:float} */
+    /** @return array{from:float, to:float, actual:float} */
     public static function totals(): array
     {
         $row = Database::connection()->query(
             'SELECT COALESCE(SUM(amount_from), 0) AS amount_from,
-                    COALESCE(SUM(amount_to), 0) AS amount_to
+                    COALESCE(SUM(amount_to), 0) AS amount_to,
+                    COALESCE(SUM(amount_actual), 0) AS amount_actual
              FROM budget_items'
         )->fetch();
 
         return [
             'from' => (float) ($row['amount_from'] ?? 0),
             'to' => (float) ($row['amount_to'] ?? 0),
+            'actual' => (float) ($row['amount_actual'] ?? 0),
         ];
     }
 

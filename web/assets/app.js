@@ -329,6 +329,11 @@
           output.textContent = formatAmount(data.to);
         });
       }
+      if (data.actual !== undefined) {
+        document.querySelectorAll('[data-budget-total-actual]').forEach((output) => {
+          output.textContent = formatAmount(data.actual);
+        });
+      }
     };
 
     const valuesOf = (row) => Object.fromEntries(

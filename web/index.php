@@ -884,8 +884,10 @@ try {
         $note = trim((string) ($_POST['note'] ?? ''));
         $amountFrom = Budget::normalizeAmount($_POST['amount_from'] ?? '');
         $amountTo = Budget::normalizeAmount($_POST['amount_to'] ?? '');
+        $amountActual = Budget::normalizeAmount($_POST['amount_actual'] ?? '');
         if ($title === '' || text_length($title) > 190 || text_length($note) > 2000
-            || $amountFrom === null || $amountTo === null || (float) $amountFrom > (float) $amountTo) {
+            || $amountFrom === null || $amountTo === null || $amountActual === null
+            || (float) $amountFrom > (float) $amountTo) {
             http_response_code(422);
             echo json_encode(['error' => 'Bitte den Budgetposten prüfen. Der Von-Betrag darf den Bis-Betrag nicht übersteigen.']);
             exit;
@@ -893,13 +895,15 @@ try {
 
         $update = Database::connection()->prepare(
             'UPDATE budget_items
-             SET title = :title, amount_from = :amount_from, amount_to = :amount_to, note = :note
+             SET title = :title, amount_from = :amount_from, amount_to = :amount_to,
+                 amount_actual = :amount_actual, note = :note
              WHERE id = :id'
         );
         $update->execute([
             'title' => $title,
             'amount_from' => $amountFrom,
             'amount_to' => $amountTo,
+            'amount_actual' => $amountActual,
             'note' => $note === '' ? null : $note,
             'id' => $itemId,
         ]);

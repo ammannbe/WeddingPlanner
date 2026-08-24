@@ -61,6 +61,7 @@ final class Database
             self::migratePacking();
             self::migrateBudget();
             self::migrateBudgetWithoutGroups();
+            self::migrateBudgetActualAmount();
             self::migratePhotoWindows();
             return;
         }
@@ -84,6 +85,7 @@ final class Database
         self::migratePacking();
         self::migrateBudget();
         self::migrateBudgetWithoutGroups();
+        self::migrateBudgetActualAmount();
         self::migratePhotoWindows();
     }
 
@@ -178,6 +180,7 @@ final class Database
                 title VARCHAR(190) NOT NULL,
                 amount_from DECIMAL(10,2) UNSIGNED NOT NULL DEFAULT 0,
                 amount_to DECIMAL(10,2) UNSIGNED NOT NULL DEFAULT 0,
+                amount_actual DECIMAL(10,2) UNSIGNED NOT NULL DEFAULT 0,
                 note TEXT NULL,
                 sort_order SMALLINT UNSIGNED NOT NULL DEFAULT 100,
                 created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -210,6 +213,31 @@ final class Database
         );
         if ((int) $column->fetchColumn() > 0) {
             $pdo->exec('ALTER TABLE budget_items DROP COLUMN group_title');
+        }
+
+        $insert = $pdo->prepare('INSERT IGNORE INTO schema_migrations (version) VALUES (:version)');
+        $insert->execute(['version' => $migrationVersion]);
+    }
+
+    private static function migrateBudgetActualAmount(): void
+    {
+        $pdo = self::connection();
+        $migrationVersion = hash('sha256', 'budget-actual-amount-v1');
+        $migrationCheck = $pdo->prepare('SELECT version FROM schema_migrations WHERE version = :version');
+        $migrationCheck->execute(['version' => $migrationVersion]);
+        if ($migrationCheck->fetchColumn() !== false) {
+            return;
+        }
+
+        $column = $pdo->query(
+            "SELECT COUNT(*) FROM information_schema.COLUMNS
+             WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'budget_items' AND COLUMN_NAME = 'amount_actual'"
+        );
+        if ((int) $column->fetchColumn() === 0) {
+            $pdo->exec(
+                'ALTER TABLE budget_items
+                 ADD COLUMN amount_actual DECIMAL(10,2) UNSIGNED NOT NULL DEFAULT 0 AFTER amount_to'
+            );
         }
 
         $insert = $pdo->prepare('INSERT IGNORE INTO schema_migrations (version) VALUES (:version)');
