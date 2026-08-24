@@ -310,13 +310,22 @@
     const stateOf = (element) => element.querySelector(':scope > [data-planning-state]')
       || element.querySelector('.planning-phase-head > [data-planning-state]');
 
+    const updateTaskStatus = (row, status, label) => {
+      row.className = `planning-task status-${status}`;
+      const badge = row.querySelector('[data-planning-status-label]');
+      if (badge) badge.textContent = label;
+    };
+
     const saveTask = (row, fields) => saveFragment(
       '/brautpaar/planung/aufgabe',
       csrf,
       stateOf(row),
       { task_id: row.dataset.planningTask, ...fields },
       (data) => {
-        if (data.status) row.className = `planning-task status-${data.status}`;
+        if (!data.status) return;
+        const select = row.querySelector('.planning-task-status select');
+        const label = select?.selectedOptions[0]?.textContent || data.status;
+        updateTaskStatus(row, data.status, label);
       },
     );
 

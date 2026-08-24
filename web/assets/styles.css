@@ -60,6 +60,10 @@
   --white: #fffdfa;
   --danger: #9e4e45;
   --success: #55745d;
+  --status-todo: #e1d9d2;
+  --status-working: #ff9900;
+  --status-discuss: #db100d;
+  --status-done: #18a81a;
   --shadow: 0 18px 55px rgba(77, 57, 42, .12);
   --radius: 26px;
   --serif: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
@@ -386,16 +390,20 @@ th { background: var(--paper-deep); font-size: .7rem; letter-spacing: .08em; tex
 .badge-muted { color: var(--ink-soft); background: rgba(94, 70, 54, .1); }
 .badge-role { color: #6b4b12; background: rgba(242, 199, 106, .3); }
 .planning-phase:not(:first-child) { margin-top: 1rem; }
-.planning-phase .planning-task { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-bottom: .5rem; padding-left: .6rem; border-left: 3px solid rgba(94, 70, 54, .18); }
+.planning-phase .planning-task { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-bottom: .5rem; padding-left: .6rem; border-left: 0.4rem solid var(--status-todo); }
 .planning-task .field { flex: 0 0 auto; margin: 0; }
 .planning-task .planning-task-title { flex: 1 1 26%; min-width: 11rem; }
 .planning-task .planning-task-note { flex: 2 1 46%; min-width: 14rem; }
 .planning-task-status { flex: 0 0 auto; }
 .planning-task-name { flex: 1 1 40%; min-width: 0; margin: 0; font-size: .92rem; }
-.planning-task.status-done { border-left-color: var(--success); }
+.planning-status-badge { flex: 0 0 auto; padding: .22rem .55rem; border: 0.4rem solid currentColor; border-radius: 999px; color: var(--status-todo); background: rgba(102, 95, 89, .08); font-size: .66rem; font-weight: 800; letter-spacing: .06em; line-height: 1.2; text-transform: uppercase; white-space: nowrap; }
+.planning-task.status-done { border-left-color: var(--status-done); }
 .planning-task.status-done .planning-task-name { color: var(--ink-soft); text-decoration: line-through; }
-.planning-task.status-working { border-left-color: var(--gold); }
-.planning-task.status-discuss { border-left-color: var(--danger); }
+.planning-task.status-done .planning-status-badge { color: var(--status-done); background: rgba(63, 108, 80, .1); }
+.planning-task.status-working { border-left: 0.4rem double var(--status-working); }
+.planning-task.status-working .planning-status-badge { color: var(--status-working); background: rgba(130, 84, 13, .1); }
+.planning-task.status-discuss { border-left: 0.4rem dotted var(--status-discuss); }
+.planning-task.status-discuss .planning-status-badge { color: var(--status-discuss); background: rgba(140, 61, 59, .09); }
 .planning-phase-head { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin-bottom: .9rem; }
 .planning-phase-title { flex: 1 1 220px; margin: 0; }
 .planning-phase-head .row-sort { margin-bottom: 0; }
@@ -416,6 +424,7 @@ th { background: var(--paper-deep); font-size: .7rem; letter-spacing: .08em; tex
 .save-state { flex: 0 0 auto; min-width: 6.5rem; font-size: .75rem; text-align: right; }
 .planning-phase-head .save-state { margin-left: auto; }
 .planning-task .save-state { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+@media screen and (min-width: 817px) { .planning-task .save-state { position: absolute; right: calc(32px + 3rem); } }
 .save-state.is-pending { color: var(--ink-soft); }
 .save-state.is-done { color: var(--success); }
 .save-state.is-error { color: var(--danger); }
