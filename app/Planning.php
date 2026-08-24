@@ -9,6 +9,130 @@ final class Planning
 {
     public const NOTES_KEY = 'planning_notes';
 
+    /**
+     * Startinhalt einer frischen Installation: gängige Aufgaben nach Zeitabschnitten.
+     *
+     * @return array<string, array<int, string>>
+     */
+    public static function defaults(): array
+    {
+        return [
+            '12 Monate vorher' => [
+                'Termin festlegen',
+                'Entscheiden: Feier mit oder ohne Kinder',
+                'Stil der Hochzeit definieren',
+                'Farbkonzept überlegen',
+                'Location suchen und buchen',
+                'Übernachtungsmöglichkeiten für Gäste prüfen',
+                'Trauzeugen und Tafelmajor anfragen',
+                'Hochzeitswebsite aufsetzen',
+                'Gästeliste erstellen',
+                'Save-the-Date-Karten gestalten und versenden',
+                'Floristik anfragen und buchen',
+                'Fotografie anfragen und buchen',
+                'Musik, DJ und Tonanlage organisieren',
+                'Fahrzeug oder Transport für den Tag klären',
+                'Budgetplan erstellen',
+                'Kleid und Anzug aussuchen',
+                'Flitterwochen planen',
+            ],
+            '7 bis 11 Monate vorher' => [
+                'Ehenamen festlegen',
+                'Papiere für die Trauung zusammenstellen',
+                'Eheringe aussuchen',
+                'Ablaufplan für den Tag erstellen',
+                'Programm mit Trauzeugen und Tafelmajor besprechen',
+                'Probeessen vereinbaren',
+                'Dekokonzept erstellen',
+                'Probestyling vereinbaren',
+                'Tanzkurs buchen',
+                'Geschenkliste zusammenstellen',
+                'Einladungskarten gestalten',
+            ],
+            '6 Monate vorher' => [
+                'Trauung beim Zivilstandsamt anmelden',
+                'Einladungen versenden',
+            ],
+            '3 bis 5 Monate vorher' => [
+                'Gästeliste prüfen und nachfassen',
+                'Unverträglichkeiten und Menüwünsche abfragen',
+                'Dekoration vorbereiten',
+                'Texte und Lieder für die Zeremonie auswählen',
+                'Playlist zusammenstellen',
+                'Gastgeschenke und Tischkarten vorbereiten',
+                'Sitzplan erstellen',
+                'Willkommensschild gestalten',
+                'Gästebuch besorgen',
+                'Kleid und Anzug abholen',
+            ],
+            '3 bis 4 Wochen vorher' => [
+                'Trauringe abholen',
+                'Outfit komplett probetragen',
+                'Schuhe einlaufen',
+                'Dankeskarten und Trinkgeld für Dienstleister vorbereiten',
+            ],
+            '2 Wochen vorher' => [
+                'Besorgungen für die Flitterwochen erledigen',
+                'Mit allen Dienstleistern abstimmen',
+                'Ablauf nochmals durchgehen',
+                'Definitive Gästezahl durchgeben',
+                'Generalprobe durchführen',
+                'Einzug mit Musik üben',
+            ],
+            '1 Woche vorher' => [
+                'Koffer packen',
+                'Bargeld in passender Währung besorgen',
+                'Notfallkit für den Hochzeitstag packen',
+                'Pediküre',
+                'Maniküre',
+                'Kosmetiktermin',
+            ],
+            '2 bis 3 Tage vorher' => [
+                'Papiere und Trauringe bereitlegen',
+                'Dankeskarten bereitlegen',
+                'Wetterbericht verfolgen',
+            ],
+            '1 Tag vorher' => [
+                'Garderobe bereitlegen',
+                'Aufbau und Dekoration kontrollieren',
+                'Wetter prüfen und Plan B festlegen',
+                'Handys und Kameras laden',
+            ],
+            'Am Hochzeitstag' => [
+                'Make-up und Frisur',
+                'Ankleiden',
+            ],
+            'Nach der Hochzeit' => [
+                'Kleider reinigen lassen',
+                'Dienstleister bezahlen',
+                'Geschenke für Trauzeugen und Helfer',
+                'Dankeskarten versenden',
+                'Namensänderungen veranlassen',
+            ],
+        ];
+    }
+
+    public static function seedDefaults(): void
+    {
+        $pdo = Database::connection();
+        $insertPhase = $pdo->prepare('INSERT INTO planning_phases (title, sort_order) VALUES (:title, :sort_order)');
+        $insertTask = $pdo->prepare(
+            'INSERT INTO planning_tasks (phase_id, title, sort_order) VALUES (:phase_id, :title, :sort_order)'
+        );
+
+        $phaseOrder = 10;
+        foreach (self::defaults() as $title => $tasks) {
+            $insertPhase->execute(['title' => $title, 'sort_order' => $phaseOrder]);
+            $phaseId = (int) $pdo->lastInsertId();
+            $taskOrder = 10;
+            foreach ($tasks as $task) {
+                $insertTask->execute(['phase_id' => $phaseId, 'title' => $task, 'sort_order' => $taskOrder]);
+                $taskOrder += 10;
+            }
+            $phaseOrder += 10;
+        }
+    }
+
     /** @return array<string, string> */
     public static function statuses(): array
     {

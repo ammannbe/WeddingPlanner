@@ -57,6 +57,7 @@ final class Database
             self::migrateGuestChildFlag();
             self::migrateGuestRoles();
             self::migratePlanning();
+            self::seedPlanningDefaults();
             self::migratePacking();
             self::migratePhotoWindows();
             return;
@@ -77,6 +78,7 @@ final class Database
         self::migrateGuestChildFlag();
         self::migrateGuestRoles();
         self::migratePlanning();
+        self::seedPlanningDefaults();
         self::migratePacking();
         self::migratePhotoWindows();
     }
@@ -188,6 +190,28 @@ final class Database
                 CONSTRAINT planning_task_phase_fk FOREIGN KEY (phase_id) REFERENCES planning_phases(id) ON DELETE CASCADE
              ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
         );
+
+        $insert = $pdo->prepare('INSERT IGNORE INTO schema_migrations (version) VALUES (:version)');
+        $insert->execute(['version' => $migrationVersion]);
+    }
+
+    /**
+     * Eigene Version, weil die Planungstabellen vor den Standardaufgaben entstanden sind.
+     */
+    private static function seedPlanningDefaults(): void
+    {
+        $pdo = self::connection();
+        $migrationVersion = hash('sha256', 'planning-defaults-v1');
+        $migrationCheck = $pdo->prepare('SELECT version FROM schema_migrations WHERE version = :version');
+        $migrationCheck->execute(['version' => $migrationVersion]);
+        if ($migrationCheck->fetchColumn() !== false) {
+            return;
+        }
+
+        // Nur befüllen, solange niemand eigene Abschnitte angelegt hat.
+        if ((int) $pdo->query('SELECT COUNT(*) FROM planning_phases')->fetchColumn() === 0) {
+            Planning::seedDefaults();
+        }
 
         $insert = $pdo->prepare('INSERT IGNORE INTO schema_migrations (version) VALUES (:version)');
         $insert->execute(['version' => $migrationVersion]);
