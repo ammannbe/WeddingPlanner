@@ -2,6 +2,5 @@
 /node_modules/
 /storage/menu/*.pdf
 /storage/logs/
-/storage/backups/
 /.deploy/
 *.local
