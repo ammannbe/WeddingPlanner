@@ -70,23 +70,6 @@ try {
         exit;
     }
 
-    if ($path === '/planung' && request_method() === 'GET') {
-        requirePlanningHelper();
-        view('planning', [
-            'phases' => Planning::phasesWithTasks(),
-            'notes' => (string) setting(Planning::NOTES_KEY, ''),
-        ], 'Planung');
-        exit;
-    }
-
-    if ($path === '/planung' && request_method() === 'POST') {
-        require_post();
-        requirePlanningHelper();
-        savePlanningTasks((array) ($_POST['tasks'] ?? []), false);
-        flash('success', 'Die Planung wurde aktualisiert.');
-        redirect('/planung');
-    }
-
     if ($path === '/anmeldung' && request_method() === 'GET') {
         $group = Auth::requireGuest();
         $submitted = Database::connection()->prepare('SELECT id FROM rsvp_submissions WHERE group_id = :group_id');
@@ -432,7 +415,7 @@ try {
 
     if ($path === '/brautpaar/programm' && request_method() === 'GET') {
         Auth::requireAdmin();
-        $locations = array_values(setting_json('locations_json'));
+        $locations = Settings::locations();
         view('admin_program', [
             'locations' => $locations,
             'guestLocations' => visibleLocations(false),
@@ -441,18 +424,108 @@ try {
         exit;
     }
 
-    if ($path === '/brautpaar/programm' && request_method() === 'POST') {
+    // Einzelne Programmpunkte speichern ohne Seitenwechsel; Antwort als JSON für das Skript.
+    if ($path === '/brautpaar/programm/eintrag' && request_method() === 'POST') {
         require_post();
         Auth::requireAdmin();
-        $errors = [];
-        $encoded = Settings::encodeLocations($_POST['locations'] ?? [], $errors);
-        if ($errors !== []) {
-            flash('error', implode(' ', array_unique($errors)));
-            redirect('/brautpaar/programm');
+        header('Content-Type: application/json; charset=utf-8');
+
+        $locationId = trim((string) ($_POST['id'] ?? ''));
+        if ($locationId === '') {
+            http_response_code(422);
+            echo json_encode(['error' => 'Der Programmpunkt wurde nicht gefunden.']);
+            exit;
         }
-        set_content_setting('locations_json', $encoded);
-        flash('success', 'Das Programm wurde gespeichert.');
-        redirect('/brautpaar/programm');
+
+        $error = '';
+        $entry = Settings::normalizeLocation($_POST, $error);
+        if ($entry === null) {
+            http_response_code(422);
+            echo json_encode(['error' => $error]);
+            exit;
+        }
+        $entry['id'] = $locationId;
+
+        $locations = Settings::locations();
+        $found = false;
+        foreach ($locations as &$location) {
+            if (($location['id'] ?? '') === $locationId) {
+                $location = $entry;
+                $found = true;
+                break;
+            }
+        }
+        unset($location);
+        if (!$found) {
+            http_response_code(404);
+            echo json_encode(['error' => 'Der Programmpunkt wurde nicht gefunden.']);
+            exit;
+        }
+
+        Settings::saveLocations($locations);
+        echo json_encode(['ok' => true]);
+        exit;
+    }
+
+    if ($path === '/brautpaar/programm/anlegen' && request_method() === 'POST') {
+        require_post();
+        Auth::requireAdmin();
+        header('Content-Type: application/json; charset=utf-8');
+
+        $locations = Settings::locations();
+        $entry = [
+            'id' => bin2hex(random_bytes(6)),
+            'time' => '', 'title' => '', 'name' => '', 'address' => '', 'map_url' => '', 'note' => '',
+            'public' => true,
+        ];
+        $locations[] = $entry;
+        Settings::saveLocations($locations);
+
+        echo json_encode(['ok' => true, 'id' => $entry['id']]);
+        exit;
+    }
+
+    if ($path === '/brautpaar/programm/loeschen' && request_method() === 'POST') {
+        require_post();
+        Auth::requireAdmin();
+        header('Content-Type: application/json; charset=utf-8');
+
+        $locationId = trim((string) ($_POST['id'] ?? ''));
+        $locations = array_values(array_filter(
+            Settings::locations(),
+            static fn(array $location): bool => ($location['id'] ?? '') !== $locationId
+        ));
+        Settings::saveLocations($locations);
+
+        echo json_encode(['ok' => true]);
+        exit;
+    }
+
+    if ($path === '/brautpaar/programm/reihenfolge' && request_method() === 'POST') {
+        require_post();
+        Auth::requireAdmin();
+        header('Content-Type: application/json; charset=utf-8');
+
+        $orderedIds = array_map('strval', (array) ($_POST['location_ids'] ?? []));
+        $locations = Settings::locations();
+        $byId = [];
+        foreach ($locations as $location) {
+            $byId[(string) ($location['id'] ?? '')] = $location;
+        }
+        if (array_diff($orderedIds, array_keys($byId)) !== [] || count($orderedIds) !== count($byId)) {
+            http_response_code(422);
+            echo json_encode(['error' => 'Die Reihenfolge ist nicht gültig.']);
+            exit;
+        }
+
+        $reordered = [];
+        foreach ($orderedIds as $id) {
+            $reordered[] = $byId[$id];
+        }
+        Settings::saveLocations($reordered);
+
+        echo json_encode(['ok' => true]);
+        exit;
     }
 
     if ($path === '/brautpaar/planung' && request_method() === 'GET') {
@@ -537,7 +610,7 @@ try {
     if ($path === '/brautpaar/planung/speichern' && request_method() === 'POST') {
         require_post();
         Auth::requireAdmin();
-        savePlanningTasks((array) ($_POST['tasks'] ?? []), true);
+        savePlanningTasks((array) ($_POST['tasks'] ?? []));
         flash('success', 'Die Planung wurde gespeichert.');
         redirect('/brautpaar/planung');
     }
@@ -1510,10 +1583,14 @@ try {
         $status = 500;
         http_response_code(500);
     }
-    if (defined('APP_ROOT') && function_exists('view')) {
+    $message = $status === 419 ? 'Bitte ladet die Seite neu und versucht es nochmals.' : 'Bitte versucht es später nochmals.';
+    if (function_exists('is_fetch_request') && is_fetch_request()) {
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['error' => $message]);
+    } elseif (defined('APP_ROOT') && function_exists('view')) {
         view('error', [
             'heading' => $status === 419 ? 'Sitzung abgelaufen' : 'Das hat nicht geklappt',
-            'message' => $status === 419 ? 'Bitte ladet die Seite neu und versucht es nochmals.' : 'Bitte versucht es später nochmals.',
+            'message' => $message,
         ], 'Fehler');
     } else {
         echo '<!doctype html><html lang="de"><meta charset="utf-8"><title>Wartung</title><p>Die Hochzeitswebsite ist vorübergehend nicht verfügbar.</p></html>';
@@ -1544,30 +1621,12 @@ function fetchGuestGroup(int $groupId): ?array
 }
 
 /**
- * Die Planung ist für das Brautpaar sowie Tafelmajor und Trauzeugen bestimmt.
- */
-function requirePlanningHelper(): void
-{
-    if (Auth::isAdmin()) {
-        return;
-    }
-    $group = Auth::requireGuest();
-    if ((int) ($group['is_privileged'] ?? 0) !== 1) {
-        http_response_code(404);
-        view('error', ['heading' => 'Seite nicht gefunden', 'message' => 'Diese Seite gibt es leider nicht.'], 'Nicht gefunden');
-        exit;
-    }
-}
-
-/**
- * Übernimmt Status und Notiz je Aufgabe; Bezeichnung und Reihenfolge nur im Brautpaar-Bereich.
+ * Übernimmt Bezeichnungen, Status, Notizen und Reihenfolge der gesamten Planung.
  *
  * @param array<int|string, mixed> $rows
  */
-function savePlanningTasks(array $rows, bool $applyOrder): void
+function savePlanningTasks(array $rows): void
 {
-    $redirectPath = $applyOrder ? '/brautpaar/planung' : '/planung';
-    $saveTitles = $applyOrder;
     $pdo = Database::connection();
     $pdo->beginTransaction();
     try {
@@ -1586,46 +1645,42 @@ function savePlanningTasks(array $rows, bool $applyOrder): void
             if (text_length($note) > 2000) {
                 $pdo->rollBack();
                 flash('error', 'Eine Notiz ist zu lang (maximal 2000 Zeichen).');
-                redirect($redirectPath);
+                redirect('/brautpaar/planung');
             }
             if (!Planning::updateProgress($taskId, (string) ($row['status'] ?? 'todo'), $note)) {
                 $pdo->rollBack();
                 flash('error', 'Ein Status ist ungültig.');
-                redirect($redirectPath);
+                redirect('/brautpaar/planung');
             }
 
-            if ($saveTitles) {
-                $title = trim((string) ($row['title'] ?? ''));
-                if ($title === '' || text_length($title) > 190) {
-                    $pdo->rollBack();
-                    flash('error', 'Aufgaben brauchen eine Bezeichnung mit höchstens 190 Zeichen.');
-                    redirect($redirectPath);
-                }
-                $update = $pdo->prepare('UPDATE planning_tasks SET title = :title WHERE id = :id');
-                $update->execute(['title' => $title, 'id' => $taskId]);
+            $title = trim((string) ($row['title'] ?? ''));
+            if ($title === '' || text_length($title) > 190) {
+                $pdo->rollBack();
+                flash('error', 'Aufgaben brauchen eine Bezeichnung mit höchstens 190 Zeichen.');
+                redirect('/brautpaar/planung');
             }
+            $update = $pdo->prepare('UPDATE planning_tasks SET title = :title WHERE id = :id');
+            $update->execute(['title' => $title, 'id' => $taskId]);
         }
 
-        if ($applyOrder) {
-            $renamePhase = $pdo->prepare('UPDATE planning_phases SET title = :title WHERE id = :id');
-            $phaseIds = [];
-            foreach ((array) ($_POST['phases'] ?? []) as $phaseId => $phase) {
-                $phaseId = (int) $phaseId;
-                if ($phaseId <= 0 || !is_array($phase)) {
-                    continue;
-                }
-                $title = trim((string) ($phase['title'] ?? ''));
-                if ($title === '' || text_length($title) > 190) {
-                    $pdo->rollBack();
-                    flash('error', 'Zeitabschnitte brauchen eine Bezeichnung mit höchstens 190 Zeichen.');
-                    redirect('/brautpaar/planung');
-                }
-                $renamePhase->execute(['title' => $title, 'id' => $phaseId]);
-                $phaseIds[] = $phaseId;
+        $renamePhase = $pdo->prepare('UPDATE planning_phases SET title = :title WHERE id = :id');
+        $phaseIds = [];
+        foreach ((array) ($_POST['phases'] ?? []) as $phaseId => $phase) {
+            $phaseId = (int) $phaseId;
+            if ($phaseId <= 0 || !is_array($phase)) {
+                continue;
             }
-            Planning::applyOrder('planning_tasks', $orderedIds);
-            Planning::applyOrder('planning_phases', $phaseIds);
+            $title = trim((string) ($phase['title'] ?? ''));
+            if ($title === '' || text_length($title) > 190) {
+                $pdo->rollBack();
+                flash('error', 'Zeitabschnitte brauchen eine Bezeichnung mit höchstens 190 Zeichen.');
+                redirect('/brautpaar/planung');
+            }
+            $renamePhase->execute(['title' => $title, 'id' => $phaseId]);
+            $phaseIds[] = $phaseId;
         }
+        Planning::applyOrder('planning_tasks', $orderedIds);
+        Planning::applyOrder('planning_phases', $phaseIds);
         $pdo->commit();
     } catch (Throwable $exception) {
         if ($pdo->inTransaction()) {

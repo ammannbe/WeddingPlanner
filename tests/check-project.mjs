@@ -43,7 +43,7 @@ const expected = [
   'templates/landing.php', 'templates/admin_dashboard.php',
   'templates/admin_settings.php', 'templates/admin_guests.php',
   'templates/admin_guest_detail.php', 'templates/admin_program.php', 'app/Settings.php',
-  'templates/admin_planning.php', 'templates/planning.php', 'app/Planning.php',
+  'templates/admin_planning.php', 'app/Planning.php',
   'templates/admin_packing.php', 'app/Packing.php',
   'templates/admin_budget.php', 'app/Budget.php',
   'app/QrCode.php', 'app/SwissQrBill.php',
@@ -73,13 +73,18 @@ assert(!publicFiles.some((file) => file.endsWith('.sql')), 'SQL-Dateien dürfen 
 const index = fs.readFileSync(path.join(root, 'web/index.php'), 'utf8');
 for (const route of ['/anmeldung', '/wunschliste', '/pinnwand', '/schnappschuesse', '/menu', '/brautpaar',
   '/brautpaar/einstellungen', '/brautpaar/gaeste', '/brautpaar/passwort', '/brautpaar/programm',
-  '/brautpaar/planung', '/planung', '/brautpaar/packliste', '/brautpaar/budget']) {
+  '/brautpaar/planung', '/brautpaar/packliste', '/brautpaar/budget']) {
   assert(index.includes(`'${route}'`), `Route fehlt: ${route}`);
 }
 for (const route of ['/brautpaar/budget/eintrag', '/brautpaar/budget/anlegen',
   '/brautpaar/budget/loeschen', '/brautpaar/budget/reihenfolge']) {
   assert(index.includes(`'${route}'`), `Budget-AJAX-Route fehlt: ${route}`);
 }
+for (const route of ['/brautpaar/programm/eintrag', '/brautpaar/programm/anlegen',
+  '/brautpaar/programm/loeschen', '/brautpaar/programm/reihenfolge']) {
+  assert(index.includes(`'${route}'`), `Programm-AJAX-Route fehlt: ${route}`);
+}
+assert(index.includes('is_fetch_request'), 'AJAX-Formulare werden nicht generisch behandelt');
 const phpSource = files.filter((file) => file.endsWith('.php')).map((file) => fs.readFileSync(file, 'utf8')).join('\n');
 assert(phpSource.includes('Csrf::verify'), 'CSRF-Prüfung fehlt');
 assert(phpSource.includes('admin_password_hash'), 'Brautpaar-Passwort wird nicht in der Datenbank verwaltet');
@@ -103,7 +108,11 @@ assert(!budgetTemplate.includes('Budget speichern'), 'Das Budget darf keinen man
 assert(budgetTemplate.includes('data-budget-list'), 'Budget-Autosave-Markierung fehlt');
 assert(appScript.includes("'/brautpaar/budget/eintrag'"), 'Budget-Autosave fehlt im Browser-Skript');
 assert(appScript.includes("'/brautpaar/budget/reihenfolge'"), 'Automatisches Speichern der Budgetreihenfolge fehlt');
-assert(index.includes('requirePlanningHelper'), 'Die Planung ist nicht gegen normale Gäste geschützt');
+const programTemplate = fs.readFileSync(path.join(root, 'templates/admin_program.php'), 'utf8');
+assert(!programTemplate.includes('Programm speichern'), 'Das Programm darf keinen manuellen Speicherknopf enthalten');
+assert(programTemplate.includes('data-location-list'), 'Programm-Autosave-Markierung fehlt');
+assert(appScript.includes("'/brautpaar/programm/eintrag'"), 'Programm-Autosave fehlt im Browser-Skript');
+assert(appScript.includes('X-Requested-With'), 'AJAX-Formularübermittlung fehlt im Browser-Skript');
 assert(phpSource.includes('photos_download_release_at'), 'Eigenes Zeitfenster für den Fotodownload fehlt');
 assert(schema.includes('reservation_limit SMALLINT UNSIGNED NULL'), 'Optionale Reservationsanzahl fehlt im Schema');
 assert(schema.includes('UNIQUE KEY wishlist_item_group_unique (item_id, group_id)'), 'Mehrfachreservationen pro Wunsch fehlen');

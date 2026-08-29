@@ -87,7 +87,6 @@ $adminMenu = [
             <a href="/pinnwand">Pinnwand</a>
             <a href="/schnappschuesse">Schnappschüsse</a>
             <a href="/menu">Menü</a>
-            <?php if ((int) ($guestGroup['is_privileged'] ?? 0) === 1): ?><a href="/planung">Planung</a><?php endif; ?>
             <form action="/logout" method="post" class="logout-form">
                 <input type="hidden" name="_csrf" value="<?= h(Csrf::token()) ?>">
                 <button type="submit" class="link-button">Abmelden</button>

@@ -14,8 +14,20 @@ function url(string $path = '/'): string
 
 function redirect(string $path): never
 {
+    if (is_fetch_request()) {
+        // Der Flash bleibt in der Session erhalten, bis der Browser die Zielseite normal lädt.
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['redirect' => url($path)]);
+        exit;
+    }
     header('Location: ' . url($path), true, 303);
     exit;
+}
+
+/** Erkennt Formularanfragen, die per fetch aus dem Brautpaar-Bereich ohne Seitenwechsel gesendet wurden. */
+function is_fetch_request(): bool
+{
+    return ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'fetch';
 }
 
 function request_method(): string

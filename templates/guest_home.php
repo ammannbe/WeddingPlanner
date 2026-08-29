@@ -1,6 +1,6 @@
 <section class="page-hero reveal-up">
     <p class="eyebrow">Schön, seid ihr dabei</p>
-    <h1>Willkommen,<br><span class="script-accent"><?= h($group['display_name']) ?></span></h1>
+    <h1><span class="script-accent"><?= join('<br>&<br>', array_map(fn ($v) => h(trim($v)), explode('&', $group['display_name']))) ?></span></h1>
     <p>Hier findet ihr alles Wichtige für unseren gemeinsamen Tag.</p>
 </section>
 

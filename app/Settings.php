@@ -66,6 +66,34 @@ final class Settings
         return ['time', 'title', 'name', 'address', 'map_url', 'note'];
     }
 
+    /**
+     * Alle Programmpunkte, jeweils mit stabiler id fürs Autosave; fehlende ids werden ergänzt und gespeichert.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public static function locations(): array
+    {
+        $locations = array_values(setting_json('locations_json'));
+        $changed = false;
+        foreach ($locations as &$location) {
+            if (empty($location['id'])) {
+                $location['id'] = bin2hex(random_bytes(6));
+                $changed = true;
+            }
+        }
+        unset($location);
+        if ($changed) {
+            self::saveLocations($locations);
+        }
+        return $locations;
+    }
+
+    /** @param array<int, array<string, mixed>> $locations */
+    public static function saveLocations(array $locations): void
+    {
+        set_content_setting('locations_json', json_encode($locations, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?: '[]');
+    }
+
     /** @return array<string, array{label:string, type:string, hint?:string}> */
     public static function photoFields(): array
     {
@@ -136,49 +164,38 @@ final class Settings
     }
 
     /**
-     * @param array<int, string> $errors
+     * Validiert und normalisiert einen einzelnen Programmpunkt fürs Autosave.
+     *
+     * @return array{time:string, title:string, name:string, address:string, map_url:string, note:string, public:bool}|null
      */
-    public static function encodeLocations(mixed $rows, array &$errors): string
+    public static function normalizeLocation(mixed $row, string &$error): ?array
     {
-        if (!is_array($rows)) {
-            return '[]';
+        if (!is_array($row)) {
+            $error = 'Der Programmpunkt ist ungültig.';
+            return null;
         }
 
-        $locations = [];
-        foreach ($rows as $row) {
-            if (!is_array($row)) {
-                continue;
+        $entry = [];
+        foreach (self::locationFields() as $field) {
+            $entry[$field] = trim((string) ($row[$field] ?? ''));
+            $max = $field === 'note' ? 2000 : 300;
+            if (text_length($entry[$field]) > $max) {
+                $error = sprintf('Ein Wert ist zu lang (maximal %d Zeichen).', $max);
+                return null;
             }
-            $entry = [];
-            foreach (self::locationFields() as $field) {
-                $entry[$field] = trim((string) ($row[$field] ?? ''));
-            }
-            if (implode('', $entry) === '') {
-                continue;
-            }
-            foreach ($entry as $field => $value) {
-                $max = $field === 'note' ? 2000 : 300;
-                if (text_length($value) > $max) {
-                    $errors[] = sprintf('Ein Programmpunkt enthält einen zu langen Wert (maximal %d Zeichen).', $max);
-                    return '[]';
-                }
-                if ($field === 'map_url' && $value !== '') {
-                    $coordinates = self::parseCoordinates($value);
-                    if ($coordinates !== null) {
-                        $entry[$field] = $coordinates;
-                        continue;
-                    }
-                    if (!self::isSafeUrl($value)) {
-                        $errors[] = 'Ein Kartenlink ist ungültig. Erlaubt sind nur https-Adressen oder Koordinaten wie "47.3769, 8.5417".';
-                        return '[]';
-                    }
-                }
-            }
-            $entry['public'] = ($row['public'] ?? '') === '1';
-            $locations[] = $entry;
         }
+        if ($entry['map_url'] !== '') {
+            $coordinates = self::parseCoordinates($entry['map_url']);
+            if ($coordinates !== null) {
+                $entry['map_url'] = $coordinates;
+            } elseif (!self::isSafeUrl($entry['map_url'])) {
+                $error = 'Der Kartenlink ist ungültig. Erlaubt sind nur https-Adressen oder Koordinaten wie "47.3769, 8.5417".';
+                return null;
+            }
+        }
+        $entry['public'] = ($row['public'] ?? '') === '1';
 
-        return json_encode($locations, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?: '[]';
+        return $entry;
     }
 
     /** @param array<int, string> $errors */

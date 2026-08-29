@@ -5,35 +5,38 @@
     document.documentElement.classList.add('motion-ready');
   }
 
-  const countdown = document.querySelector('[data-countdown]');
-  if (countdown) {
-    const target = new Date(countdown.dataset.countdown).getTime();
-    const fields = {
-      days: countdown.querySelector('[data-days]'),
-      hours: countdown.querySelector('[data-hours]'),
-      minutes: countdown.querySelector('[data-minutes]'),
-      seconds: countdown.querySelector('[data-seconds]'),
-    };
-    const update = () => {
-      const distance = target - Date.now();
-      if (distance <= 0) {
-        countdown.remove();
-        return false;
-      }
-      const seconds = Math.floor(distance / 1000);
-      fields.days.textContent = String(Math.floor(seconds / 86400));
-      fields.hours.textContent = String(Math.floor((seconds % 86400) / 3600)).padStart(2, '0');
-      fields.minutes.textContent = String(Math.floor((seconds % 3600) / 60)).padStart(2, '0');
-      fields.seconds.textContent = String(seconds % 60).padStart(2, '0');
-      return true;
-    };
-    update();
-    const timer = window.setInterval(() => {
-      if (!update()) window.clearInterval(timer);
-    }, 1000);
+  /** Läuft für jeden Countdown innerhalb von root, etwa nach einem AJAX-Seitenwechsel erneut. */
+  function initCountdown(root) {
+    root.querySelectorAll('[data-countdown]:not([data-countdown-ready])').forEach((countdown) => {
+      countdown.setAttribute('data-countdown-ready', '1');
+      const target = new Date(countdown.dataset.countdown).getTime();
+      const fields = {
+        days: countdown.querySelector('[data-days]'),
+        hours: countdown.querySelector('[data-hours]'),
+        minutes: countdown.querySelector('[data-minutes]'),
+        seconds: countdown.querySelector('[data-seconds]'),
+      };
+      const update = () => {
+        const distance = target - Date.now();
+        if (distance <= 0) {
+          countdown.remove();
+          return false;
+        }
+        const seconds = Math.floor(distance / 1000);
+        fields.days.textContent = String(Math.floor(seconds / 86400));
+        fields.hours.textContent = String(Math.floor((seconds % 86400) / 3600)).padStart(2, '0');
+        fields.minutes.textContent = String(Math.floor((seconds % 3600) / 60)).padStart(2, '0');
+        fields.seconds.textContent = String(seconds % 60).padStart(2, '0');
+        return true;
+      };
+      update();
+      const timer = window.setInterval(() => {
+        if (!update()) window.clearInterval(timer);
+      }, 1000);
+    });
   }
 
-  const navToggle = document.querySelector('.nav-toggle');
+  const navToggle = document.querySelector('.nav-toggle:not(.admin-bar .nav-toggle)');
   const nav = document.querySelector('.site-nav');
   if (navToggle && nav) {
     navToggle.addEventListener('click', () => {
@@ -64,45 +67,51 @@
     });
   }
 
-  document.querySelectorAll('input[type="radio"][name$="[attendance]"]').forEach((radio) => {
-    const card = radio.closest('.person-card');
-    const details = card?.querySelector('[data-attendance-details]');
-    const update = () => {
-      const selected = card?.querySelector('input[type="radio"][name$="[attendance]"]:checked');
-      if (!details) return;
-      const attending = selected?.value === 'yes';
-      details.hidden = !attending;
-      details.querySelectorAll('textarea, input[type="radio"]').forEach((field) => {
-        field.disabled = !attending;
-      });
-    };
-    radio.addEventListener('change', update);
-    update();
-  });
-
-  document.querySelectorAll('[data-count-for]').forEach((counter) => {
-    const field = document.getElementById(counter.dataset.countFor);
-    if (!field) return;
-    const update = () => { counter.textContent = `${field.value.length} / ${field.maxLength}`; };
-    field.addEventListener('input', update);
-    update();
-  });
-
-  document.querySelectorAll('[data-copy]').forEach((button) => {
-    button.addEventListener('click', async () => {
-      try {
-        await navigator.clipboard.writeText(button.dataset.copy || '');
-        const label = button.querySelector('span');
-        if (label) {
-          const original = label.textContent;
-          label.textContent = 'Kopiert';
-          window.setTimeout(() => { label.textContent = original; }, 1800);
-        }
-      } catch (_) {
-        // Die IBAN bleibt auch ohne Clipboard-API markier- und kopierbar.
-      }
+  function initAttendanceToggle(root) {
+    root.querySelectorAll('input[type="radio"][name$="[attendance]"]').forEach((radio) => {
+      const card = radio.closest('.person-card');
+      const details = card?.querySelector('[data-attendance-details]');
+      const update = () => {
+        const selected = card?.querySelector('input[type="radio"][name$="[attendance]"]:checked');
+        if (!details) return;
+        const attending = selected?.value === 'yes';
+        details.hidden = !attending;
+        details.querySelectorAll('textarea, input[type="radio"]').forEach((field) => {
+          field.disabled = !attending;
+        });
+      };
+      radio.addEventListener('change', update);
+      update();
     });
-  });
+  }
+
+  function initCharCounters(root) {
+    root.querySelectorAll('[data-count-for]').forEach((counter) => {
+      const field = document.getElementById(counter.dataset.countFor);
+      if (!field) return;
+      const update = () => { counter.textContent = `${field.value.length} / ${field.maxLength}`; };
+      field.addEventListener('input', update);
+      update();
+    });
+  }
+
+  function initCopyButtons(root) {
+    root.querySelectorAll('[data-copy]').forEach((button) => {
+      button.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(button.dataset.copy || '');
+          const label = button.querySelector('span');
+          if (label) {
+            const original = label.textContent;
+            label.textContent = 'Kopiert';
+            window.setTimeout(() => { label.textContent = original; }, 1800);
+          }
+        } catch (_) {
+          // Die IBAN bleibt auch ohne Clipboard-API markier- und kopierbar.
+        }
+      });
+    });
+  }
 
   /** Die gespeicherte Reihenfolge ergibt sich allein aus der DOM-Reihenfolge der Zeilen. */
   function enableRowSorting(list, onReorder) {
@@ -156,81 +165,78 @@
     list.addEventListener('pointercancel', finish);
   }
 
-  document.querySelectorAll('[data-repeatable]').forEach((container) => {
-    const list = container.querySelector('[data-repeatable-list]');
-    if (!list) return;
+  function initRepeatables(root) {
+    root.querySelectorAll('[data-repeatable]').forEach((container) => {
+      const list = container.querySelector('[data-repeatable-list]');
+      if (!list) return;
 
-    // Sortieren funktioniert auch ohne Vorlage, etwa wenn Zeilen nur serverseitig entstehen.
-    if (container.hasAttribute('data-repeatable-sortable')) {
-      enableRowSorting(list, (rows) => {
-        container.dispatchEvent(new CustomEvent('rows-reordered', { detail: { rows } }));
-      });
-    }
-
-    const template = container.querySelector('[data-repeatable-template]');
-    if (!template) return;
-
-    const emptyHint = container.querySelector('[data-repeatable-empty]');
-    const minRows = Number(container.dataset.repeatableMin || 0);
-    let nextIndex = list.querySelectorAll('[data-repeatable-row]').length;
-
-    const syncEmpty = () => {
-      if (emptyHint) emptyHint.hidden = list.querySelectorAll('[data-repeatable-row]').length > 0;
-    };
-
-    const buildRow = () => {
-      const holder = document.createElement('div');
-      holder.innerHTML = template.innerHTML.replaceAll('__index__', String(nextIndex));
-      nextIndex += 1;
-      return holder.firstElementChild;
-    };
-
-    container.querySelector('[data-repeatable-add]')?.addEventListener('click', () => {
-      const row = buildRow();
-      if (!row) return;
-      list.append(row);
-      syncEmpty();
-      row.querySelector('input')?.focus();
-    });
-
-    list.addEventListener('click', (event) => {
-      const insert = event.target.closest('[data-repeatable-insert-before]');
-      const reference = insert?.closest('[data-repeatable-row]');
-      if (!reference) return;
-      const row = buildRow();
-      if (!row) return;
-      reference.before(row);
-      syncEmpty();
-      row.querySelector('input')?.focus();
-    });
-
-    list.addEventListener('click', (event) => {
-      const button = event.target.closest('[data-repeatable-remove]');
-      if (!button) return;
-      const row = button.closest('[data-repeatable-row]');
-      if (!row) return;
-      if (list.querySelectorAll('[data-repeatable-row]').length <= minRows) {
-        row.querySelectorAll('input').forEach((input) => { input.value = ''; });
-        return;
+      // Sortieren funktioniert auch ohne Vorlage, etwa wenn Zeilen nur serverseitig entstehen.
+      if (container.hasAttribute('data-repeatable-sortable')) {
+        enableRowSorting(list, (rows) => {
+          container.dispatchEvent(new CustomEvent('rows-reordered', { detail: { rows } }));
+        });
       }
-      // required würde das Absenden blockieren, sobald die Zeile aus dem DOM entfernt ist.
-      row.querySelectorAll('[required]').forEach((input) => input.removeAttribute('required'));
-      row.remove();
+
+      const template = container.querySelector('[data-repeatable-template]');
+      if (!template) return;
+
+      const emptyHint = container.querySelector('[data-repeatable-empty]');
+      const minRows = Number(container.dataset.repeatableMin || 0);
+      let nextIndex = list.querySelectorAll('[data-repeatable-row]').length;
+
+      const syncEmpty = () => {
+        if (emptyHint) emptyHint.hidden = list.querySelectorAll('[data-repeatable-row]').length > 0;
+      };
+
+      const buildRow = () => {
+        const holder = document.createElement('div');
+        holder.innerHTML = template.innerHTML.replaceAll('__index__', String(nextIndex));
+        nextIndex += 1;
+        return holder.firstElementChild;
+      };
+
+      container.querySelector('[data-repeatable-add]')?.addEventListener('click', () => {
+        const row = buildRow();
+        if (!row) return;
+        list.append(row);
+        syncEmpty();
+        row.querySelector('input')?.focus();
+      });
+
+      list.addEventListener('click', (event) => {
+        const insert = event.target.closest('[data-repeatable-insert-before]');
+        const reference = insert?.closest('[data-repeatable-row]');
+        if (!reference) return;
+        const row = buildRow();
+        if (!row) return;
+        reference.before(row);
+        syncEmpty();
+        row.querySelector('input')?.focus();
+      });
+
+      list.addEventListener('click', (event) => {
+        const button = event.target.closest('[data-repeatable-remove]');
+        if (!button) return;
+        const row = button.closest('[data-repeatable-row]');
+        if (!row) return;
+        if (list.querySelectorAll('[data-repeatable-row]').length <= minRows) {
+          row.querySelectorAll('input').forEach((input) => { input.value = ''; });
+          return;
+        }
+        // required würde das Absenden blockieren, sobald die Zeile aus dem DOM entfernt ist.
+        row.querySelectorAll('[required]').forEach((input) => input.removeAttribute('required'));
+        row.remove();
+        syncEmpty();
+      });
+
       syncEmpty();
     });
+  }
 
-    syncEmpty();
-  });
-
-  document.querySelectorAll('form[data-confirm]').forEach((form) => {
-    form.addEventListener('submit', (event) => {
-      if (!window.confirm(form.dataset.confirm)) event.preventDefault();
-    });
-  });
-
-  // Auf Touchgeraeten oeffnet der geo:-Link die installierte Karten-App, sonst bleibt es bei OpenStreetMap.
-  if (window.matchMedia('(hover: none) and (pointer: coarse)').matches) {
-    document.querySelectorAll('a[data-geo-url]').forEach((link) => {
+  function initGeoLinks(root) {
+    // Auf Touchgeraeten oeffnet der geo:-Link die installierte Karten-App, sonst bleibt es bei OpenStreetMap.
+    if (!window.matchMedia('(hover: none) and (pointer: coarse)').matches) return;
+    root.querySelectorAll('a[data-geo-url]').forEach((link) => {
       link.href = link.dataset.geoUrl;
       link.removeAttribute('target');
       link.removeAttribute('rel');
@@ -264,11 +270,12 @@
     }
   }
 
-  const packingList = document.querySelector('[data-packing-list]');
-  if (packingList) {
+  function initPackingList(root) {
+    const packingList = root.querySelector('[data-packing-list]');
+    if (!packingList) return;
     const csrf = packingList.querySelector('input[name="_csrf"]')?.value || '';
-    const packedOut = document.querySelector('[data-packing-packed]');
-    const totalOut = document.querySelector('[data-packing-total]');
+    const packedOut = root.querySelector('[data-packing-packed]');
+    const totalOut = root.querySelector('[data-packing-total]');
 
     const save = (url, state, fields) => saveFragment(url, csrf, state, fields, (data) => {
       if (packedOut && typeof data.packed === 'number') packedOut.textContent = String(data.packed);
@@ -324,11 +331,12 @@
     });
   }
 
-  const budgetList = document.querySelector('[data-budget-list]');
-  if (budgetList) {
+  function initBudgetList(root) {
+    const budgetList = root.querySelector('[data-budget-list]');
+    if (!budgetList) return;
     const csrf = budgetList.querySelector('input[name="_csrf"]')?.value || '';
     const rows = budgetList.querySelector('[data-repeatable-list]');
-    const rowTemplate = document.querySelector('[data-budget-row-template]');
+    const rowTemplate = root.querySelector('[data-budget-row-template]');
     const emptyHint = budgetList.querySelector('[data-budget-empty]');
     const listState = budgetList.querySelector('[data-budget-list-state]');
     const saveTimers = new WeakMap();
@@ -341,17 +349,17 @@
 
     const updateTotals = (data) => {
       if (data.from !== undefined) {
-        document.querySelectorAll('[data-budget-total-from]').forEach((output) => {
+        root.querySelectorAll('[data-budget-total-from]').forEach((output) => {
           output.textContent = formatAmount(data.from);
         });
       }
       if (data.to !== undefined) {
-        document.querySelectorAll('[data-budget-total-to]').forEach((output) => {
+        root.querySelectorAll('[data-budget-total-to]').forEach((output) => {
           output.textContent = formatAmount(data.to);
         });
       }
       if (data.actual !== undefined) {
-        document.querySelectorAll('[data-budget-total-actual]').forEach((output) => {
+        root.querySelectorAll('[data-budget-total-actual]').forEach((output) => {
           output.textContent = formatAmount(data.actual);
         });
       }
@@ -465,11 +473,109 @@
     });
   }
 
-  const planningList = document.querySelector('[data-planning-list]');
-  if (planningList) {
+  function initLocationList(root) {
+    const locationList = root.querySelector('[data-location-list]');
+    if (!locationList) return;
+    const csrf = locationList.querySelector('input[name="_csrf"]')?.value || '';
+    const rows = locationList.querySelector('[data-repeatable-list]');
+    const rowTemplate = root.querySelector('[data-location-row-template]');
+    const emptyHint = locationList.querySelector('[data-repeatable-empty]');
+    const saveTimers = new WeakMap();
+    let orderTimer = null;
+
+    const valuesOf = (row) => Object.fromEntries(
+      [...row.querySelectorAll('[data-location-field]')]
+        .map((field) => [field.dataset.locationField, field.type === 'checkbox' ? (field.checked ? '1' : '0') : field.value.trim()]),
+    );
+
+    const snapshotOf = (row) => JSON.stringify(valuesOf(row));
+
+    const saveRow = async (row) => {
+      window.clearTimeout(saveTimers.get(row));
+      if (!row || !row.isConnected) return;
+      const snapshot = snapshotOf(row);
+      if (snapshot === row.dataset.savedLocation) return;
+
+      const saved = await saveFragment(
+        '/brautpaar/programm/eintrag',
+        csrf,
+        row.querySelector('[data-location-state]'),
+        { id: row.dataset.locationItem, ...valuesOf(row) },
+      );
+      if (saved) row.dataset.savedLocation = snapshot;
+    };
+
+    const trackRow = (row) => {
+      row.dataset.savedLocation = snapshotOf(row);
+    };
+    rows?.querySelectorAll('[data-location-item]').forEach(trackRow);
+
+    locationList.addEventListener('input', (event) => {
+      const field = event.target.closest('[data-location-field]');
+      const row = field?.closest('[data-location-item]');
+      if (!row) return;
+      window.clearTimeout(saveTimers.get(row));
+      saveTimers.set(row, window.setTimeout(() => saveRow(row), 650));
+    });
+
+    locationList.addEventListener('change', (event) => {
+      const row = event.target.closest('[data-location-field]')?.closest('[data-location-item]');
+      if (row) saveRow(row);
+    });
+
+    locationList.addEventListener('focusout', (event) => {
+      const row = event.target.closest('[data-location-field]')?.closest('[data-location-item]');
+      if (row) saveRow(row);
+    });
+
+    const saveOrder = () => {
+      const locationIds = [...(rows?.querySelectorAll('[data-location-item]') || [])]
+        .map((row) => row.dataset.locationItem)
+        .filter(Boolean);
+      if (!locationIds.length) return;
+      window.clearTimeout(orderTimer);
+      orderTimer = window.setTimeout(() => {
+        saveFragment('/brautpaar/programm/reihenfolge', csrf, null, { 'location_ids[]': locationIds });
+      }, 300);
+    };
+
+    locationList.addEventListener('rows-reordered', saveOrder);
+
+    locationList.querySelector('[data-location-add]')?.addEventListener('click', () => {
+      if (!rowTemplate || !rows) return;
+      saveFragment('/brautpaar/programm/anlegen', csrf, null, {}, (data) => {
+        const holder = document.createElement('div');
+        holder.innerHTML = rowTemplate.innerHTML.replaceAll('__id__', String(data.id));
+        const row = holder.firstElementChild;
+        rows.append(row);
+        trackRow(row);
+        if (emptyHint) emptyHint.hidden = true;
+        row.querySelector('[data-location-field="time"]')?.focus();
+      });
+    });
+
+    locationList.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-location-delete]');
+      if (!button) return;
+      const row = button.closest('[data-location-item]');
+      if (!row) return;
+      const title = row.querySelector('[data-location-field="title"]')?.value.trim() || 'Programmpunkt';
+      if (!window.confirm(`„${title}“ wirklich löschen?`)) return;
+      saveFragment('/brautpaar/programm/loeschen', csrf, row.querySelector('[data-location-state]'), {
+        id: row.dataset.locationItem,
+      }, () => {
+        row.remove();
+        if (emptyHint) emptyHint.hidden = Boolean(rows?.querySelector('[data-location-item]'));
+      });
+    });
+  }
+
+  function initPlanningList(root) {
+    const planningList = root.querySelector('[data-planning-list]');
+    if (!planningList) return;
     const csrf = planningList.querySelector('input[name="_csrf"]')?.value || '';
-    const taskTemplate = document.querySelector('[data-planning-task-template]');
-    const deleteTemplate = document.querySelector('[data-planning-delete-template]');
+    const taskTemplate = root.querySelector('[data-planning-task-template]');
+    const deleteTemplate = root.querySelector('[data-planning-delete-template]');
 
     const stateOf = (element) => element.querySelector(':scope > [data-planning-state]')
       || element.querySelector('.planning-phase-head > [data-planning-state]');
@@ -649,23 +755,152 @@
     });
   }
 
-  document.querySelectorAll('[data-tabs]').forEach((bar) => {
-    const tabs = [...bar.querySelectorAll('[data-tab-target]')];
-    const activate = (tab) => {
-      tabs.forEach((other) => {
-        const panel = document.getElementById(other.dataset.tabTarget);
-        const active = other === tab;
-        other.classList.toggle('is-active', active);
-        other.setAttribute('aria-selected', String(active));
-        if (panel) panel.hidden = !active;
+  function initTabs(root) {
+    root.querySelectorAll('[data-tabs]').forEach((bar) => {
+      const tabs = [...bar.querySelectorAll('[data-tab-target]')];
+      const activate = (tab) => {
+        tabs.forEach((other) => {
+          const panel = document.getElementById(other.dataset.tabTarget);
+          const active = other === tab;
+          other.classList.toggle('is-active', active);
+          other.setAttribute('aria-selected', String(active));
+          if (panel) panel.hidden = !active;
+        });
+      };
+      bar.addEventListener('click', (event) => {
+        const tab = event.target.closest('[data-tab-target]');
+        if (tab) activate(tab);
       });
-    };
-    bar.addEventListener('click', (event) => {
-      const tab = event.target.closest('[data-tab-target]');
-      if (tab) activate(tab);
+      activate(tabs.find((tab) => tab.getAttribute('aria-selected') === 'true') || tabs[0]);
     });
-    activate(tabs.find((tab) => tab.getAttribute('aria-selected') === 'true') || tabs[0]);
+  }
+
+  function initWallStage(root) {
+    const stage = root.querySelector('[data-wall-stage]');
+    if (!stage) return;
+    const slides = [...stage.querySelectorAll('[data-wall-slide]')];
+    const position = stage.querySelector('[data-wall-position]');
+    let current = 0;
+    const show = (index) => {
+      if (!slides.length) return;
+      current = (index + slides.length) % slides.length;
+      slides.forEach((slide, i) => slide.classList.toggle('is-active', i === current));
+      if (position) position.textContent = `${current + 1} / ${slides.length}`;
+    };
+    stage.querySelector('[data-wall-prev]')?.addEventListener('click', () => show(current - 1));
+    stage.querySelector('[data-wall-next]')?.addEventListener('click', () => show(current + 1));
+    stage.querySelector('[data-fullscreen]')?.addEventListener('click', () => stage.requestFullscreen?.());
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'ArrowLeft') show(current - 1);
+      if (event.key === 'ArrowRight' || event.key === ' ') show(current + 1);
+    });
+    show(0);
+  }
+
+  /** Bindet alle Verhaltensweisen innerhalb von root; wird initial und nach jedem AJAX-Seitenwechsel aufgerufen. */
+  function initMain(root) {
+    initCountdown(root);
+    initAttendanceToggle(root);
+    initCharCounters(root);
+    initCopyButtons(root);
+    initRepeatables(root);
+    initGeoLinks(root);
+    initPackingList(root);
+    initBudgetList(root);
+    initLocationList(root);
+    initPlanningList(root);
+    initTabs(root);
+    initWallStage(root);
+  }
+
+  /** Zeigt eine Rückmeldung an, wenn ein AJAX-Speichern ausserhalb einer Zeile fehlschlägt. */
+  function showMainFlash(type, message) {
+    const main = document.getElementById('main');
+    if (!main) return;
+    const el = document.createElement('div');
+    el.className = `flash flash-${type}`;
+    el.setAttribute('role', 'status');
+    el.textContent = message;
+    main.prepend(el);
+    window.setTimeout(() => el.remove(), 6000);
+  }
+
+  /** Lädt eine Seite im Hintergrund und ersetzt nur den Hauptinhalt, damit Formulare ohne Neuladen speichern können. */
+  async function navigateTo(targetUrl, { push = true } = {}) {
+    const main = document.getElementById('main');
+    if (!main) { window.location.assign(targetUrl); return; }
+    let response;
+    try {
+      response = await fetch(targetUrl, { credentials: 'same-origin' });
+    } catch (_) {
+      window.location.assign(targetUrl);
+      return;
+    }
+    const html = await response.text();
+    const parsed = new DOMParser().parseFromString(html, 'text/html');
+    const newMain = parsed.getElementById('main');
+    // Wechselt der Bereich (Brautpaar/Gast), passen Kopfzeile und Navigation nicht mehr zusammen; dann ganz neu laden.
+    if (!response.ok || !newMain || parsed.body.className !== document.body.className) {
+      window.location.assign(targetUrl);
+      return;
+    }
+
+    main.innerHTML = newMain.innerHTML;
+    document.title = parsed.title;
+    const currentPath = new URL(targetUrl, window.location.href).pathname;
+    document.querySelectorAll('.admin-sidebar a[href]').forEach((link) => {
+      const isCurrent = link.getAttribute('href') === currentPath;
+      link.classList.toggle('is-current', isCurrent);
+      if (isCurrent) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current');
+    });
+    if (push) window.history.pushState({ ajaxNav: true }, '', targetUrl);
+    window.scrollTo({ top: 0, behavior: 'auto' });
+    initMain(main);
+  }
+
+  window.addEventListener('popstate', (event) => {
+    // Nur eigene AJAX-Sprünge ohne Neuladen behandeln; alles andere lädt regulär neu.
+    if (event.state?.ajaxNav) {
+      navigateTo(window.location.href, { push: false });
+    } else {
+      window.location.reload();
+    }
   });
+
+  /** Sendet Formulare im Brautpaar-Bereich per fetch; Erfolg lädt das Ziel nach, ohne die Seite neu zu laden. */
+  if (document.body.classList.contains('admin-context')) {
+    document.addEventListener('submit', (event) => {
+      const form = event.target;
+      if (!(form instanceof HTMLFormElement)) return;
+      if (form.hasAttribute('data-no-ajax') || form.classList.contains('logout-form')) return;
+      if (form.method.toLowerCase() !== 'post') return;
+      if (form.hasAttribute('data-confirm') && !window.confirm(form.dataset.confirm)) {
+        event.preventDefault();
+        return;
+      }
+      event.preventDefault();
+
+      const submitter = event.submitter instanceof HTMLElement ? event.submitter : null;
+      const formData = new FormData(form, submitter || undefined);
+      const buttons = submitter ? [submitter] : [...form.querySelectorAll('button[type="submit"], button:not([type])')];
+      buttons.forEach((button) => { button.disabled = true; });
+
+      fetch(form.action, {
+        method: 'POST',
+        body: formData,
+        headers: { 'X-Requested-With': 'fetch' },
+        credentials: 'same-origin',
+      }).then(async (response) => {
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || 'Speichern fehlgeschlagen.');
+        if (data.redirect) await navigateTo(data.redirect);
+      }).catch((error) => {
+        showMainFlash('error', error.message || 'Speichern fehlgeschlagen.');
+      }).finally(() => {
+        buttons.forEach((button) => { button.disabled = false; });
+      });
+    });
+  }
 
   /** Speichert das Formular, in dem gerade gearbeitet wird, sonst das Hauptformular der Seite. */
   document.addEventListener('keydown', (event) => {
@@ -686,25 +921,5 @@
     if (form.requestSubmit) form.requestSubmit(); else form.submit();
   });
 
-  const stage = document.querySelector('[data-wall-stage]');
-  if (stage) {
-    const slides = [...stage.querySelectorAll('[data-wall-slide]')];
-    const position = stage.querySelector('[data-wall-position]');
-    let current = 0;
-    const show = (index) => {
-      if (!slides.length) return;
-      current = (index + slides.length) % slides.length;
-      slides.forEach((slide, i) => slide.classList.toggle('is-active', i === current));
-      if (position) position.textContent = `${current + 1} / ${slides.length}`;
-    };
-    stage.querySelector('[data-wall-prev]')?.addEventListener('click', () => show(current - 1));
-    stage.querySelector('[data-wall-next]')?.addEventListener('click', () => show(current + 1));
-    stage.querySelector('[data-fullscreen]')?.addEventListener('click', () => stage.requestFullscreen?.());
-    document.addEventListener('keydown', (event) => {
-      if (event.key === 'ArrowLeft') show(current - 1);
-      if (event.key === 'ArrowRight' || event.key === ' ') show(current + 1);
-    });
-    show(0);
-  }
-
+  initMain(document);
 })();

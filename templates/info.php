@@ -9,7 +9,7 @@
         <article class="timeline-item<?= ($location['public'] ?? true) === false ? ' is-internal' : '' ?>">
             <time><?= h($location['time'] ?? '') ?></time>
             <div>
-                <h2><?= h($location['title'] ?? '') ?><?php if (($location['public'] ?? true) === false): ?> <span class="badge badge-role">Intern</span><?php endif; ?></h2>
+                <h2><?= h($location['title'] ?? '') ?></h2>
                 <?php if (!empty($location['name']) || !empty($location['address'])): ?><p><?= h($location['name'] ?? '') ?><?= !empty($location['name']) && !empty($location['address']) ? '<br>' : '' ?><?= h($location['address'] ?? '') ?></p><?php endif; ?>
                 <?php if (!empty($location['note'])): ?><p class="timeline-note"><?= nl2br(h($location['note'])) ?></p><?php endif; ?>
                 <?= map_link((string) ($location['map_url'] ?? '')) ?>

@@ -270,7 +270,7 @@ input:focus, textarea:focus { border-color: var(--gold); box-shadow: 0 0 0 3px r
 .timeline-item { display: grid; grid-template-columns: 100px 1fr; gap: 1.4rem; position: relative; padding: 0 0 3rem; }
 .timeline-item::before { content: ''; position: absolute; left: 48px; top: 50px; bottom: 0; width: 1px; background: rgba(94, 70, 54, .2); }
 .timeline-item:last-child::before { display: none; }
-.timeline-item time { display: grid; place-items: center; width: 96px; height: 96px; border-radius: 50%; color: #fff; background: var(--ink); font: 1.25rem var(--serif); box-shadow: 0 8px 25px rgba(94, 70, 54, .2); }
+.timeline-item time { display: grid; place-items: center; width: 96px; height: 96px; border-radius: 50%; color: #fff; background: var(--ink); font: 1.25rem var(--serif); box-shadow: 0 8px 25px rgba(94, 70, 54, .2); z-index: 1; }
 .timeline-item h2 { margin: .3rem 0 .4rem; }
 .timeline-item p { color: var(--ink-soft); }
 .text-link { color: var(--gold); font-weight: 700; text-underline-offset: .25em; }
@@ -486,7 +486,7 @@ th { background: var(--paper-deep); font-size: .7rem; letter-spacing: .08em; tex
 .timeline-note { color: var(--ink-soft); font-size: .88rem; }
 .role-badges { display: flex; flex-wrap: wrap; gap: .35rem; margin: 0; }
 .timeline-item.is-internal { opacity: .85; }
-.timeline-item.is-internal h2 { display: flex; flex-wrap: wrap; gap: .5rem; align-items: baseline; }
+.timeline-item.is-internal time { background: var(--gold); }
 .message-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; }
 .message-card { padding: 1.7rem; border-radius: var(--radius); background: rgba(255, 253, 250, .87); box-shadow: 0 9px 30px rgba(77, 57, 42, .08); }
 .message-card.is-hidden { opacity: .4; }
