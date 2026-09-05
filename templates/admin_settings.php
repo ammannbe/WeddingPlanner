@@ -11,6 +11,14 @@ $groups = Settings::groups();
 
 $renderField = static function (array $field) use ($datetimeValue): void {
     $max = (int) ($field['max'] ?? 190);
+    if ($field['type'] === 'boolean') {
+        echo '<label class="checkbox-row"><input type="checkbox" name="' . h($field['key']) . '" value="1"' . (setting($field['key'], '0') === '1' ? ' checked' : '') . '>';
+        echo '<span>' . h($field['label']) . '</span></label>';
+        if (!empty($field['hint'])) {
+            echo '<span class="field-hint">' . h($field['hint']) . '</span>';
+        }
+        return;
+    }
     echo '<label class="field"><span class="field-label">' . h($field['label']) . '</span>';
     if ($field['type'] === 'datetime') {
         echo '<input type="datetime-local" name="' . h($field['key']) . '" value="' . h($datetimeValue($field['key'])) . '">';
@@ -46,6 +54,51 @@ $renderField = static function (array $field) use ($datetimeValue): void {
         <div class="field-grid">
             <?php foreach (Settings::definitionsForGroup('general') as $field) { $renderField($field); } ?>
         </div>
+    </fieldset>
+
+    <fieldset class="settings-group" data-repeatable data-repeatable-sortable>
+        <legend><?= h($groups['accommodation']) ?></legend>
+        <p class="group-hint">Der Haushalt stellt bei der Anmeldung gemeinsame Zimmer zusammen und ordnet die übernachtenden Personen zu. Die Kapazität begrenzt die Personen pro Zimmer.</p>
+        <div class="field-grid accommodation-settings">
+            <?php foreach (Settings::definitionsForGroup('accommodation') as $field) { $renderField($field); } ?>
+        </div>
+
+        <div class="accommodation-room-types" data-repeatable-list>
+            <?php foreach ($roomTypes as $index => $roomType): ?>
+                <div class="repeatable-row accommodation-room-type" data-repeatable-row>
+                    <input type="hidden" name="room_types[<?= $index ?>][id]" value="<?= (int) $roomType['id'] ?>">
+                    <div class="row-sort">
+                        <span class="sort-grip" draggable="true" data-repeatable-handle title="Zum Sortieren ziehen">⠿</span>
+                        <button class="icon-button" type="button" data-repeatable-move="up" aria-label="Nach oben verschieben">↑</button>
+                        <button class="icon-button" type="button" data-repeatable-move="down" aria-label="Nach unten verschieben">↓</button>
+                    </div>
+                    <div class="accommodation-room-type-fields">
+                        <label class="field"><span class="field-label">Zimmerart</span><input type="text" name="room_types[<?= $index ?>][name]" maxlength="190" required value="<?= h((string) $roomType['name']) ?>"></label>
+                        <label class="field"><span class="field-label">Kapazität</span><input type="number" name="room_types[<?= $index ?>][capacity]" min="1" max="255" required value="<?= (int) $roomType['capacity'] ?>"></label>
+                        <label class="checkbox-row"><input type="checkbox" name="room_types[<?= $index ?>][active]" value="1"<?= (int) $roomType['active'] === 1 ? ' checked' : '' ?>><span>Aktiv</span></label>
+                        <button class="link-button danger" type="button" data-repeatable-remove>Entfernen</button>
+                    </div>
+                </div>
+            <?php endforeach; ?>
+        </div>
+        <template data-repeatable-template>
+            <div class="repeatable-row accommodation-room-type" data-repeatable-row>
+                <input type="hidden" name="room_types[__index__][id]" value="0">
+                <div class="row-sort">
+                    <span class="sort-grip" draggable="true" data-repeatable-handle title="Zum Sortieren ziehen">⠿</span>
+                    <button class="icon-button" type="button" data-repeatable-move="up" aria-label="Nach oben verschieben">↑</button>
+                    <button class="icon-button" type="button" data-repeatable-move="down" aria-label="Nach unten verschieben">↓</button>
+                </div>
+                <div class="accommodation-room-type-fields">
+                    <label class="field"><span class="field-label">Zimmerart</span><input type="text" name="room_types[__index__][name]" maxlength="190" required></label>
+                    <label class="field"><span class="field-label">Kapazität</span><input type="number" name="room_types[__index__][capacity]" min="1" max="255" required value="1"></label>
+                    <label class="checkbox-row"><input type="checkbox" name="room_types[__index__][active]" value="1" checked><span>Aktiv</span></label>
+                    <button class="link-button danger" type="button" data-repeatable-remove>Entfernen</button>
+                </div>
+            </div>
+        </template>
+        <p class="empty-hint" data-repeatable-empty<?= $roomTypes ? ' hidden' : '' ?>>Noch keine Zimmerarten erfasst.</p>
+        <button class="button button-secondary" type="button" data-repeatable-add>Zimmerart hinzufügen</button>
     </fieldset>
 
     <fieldset class="settings-group">

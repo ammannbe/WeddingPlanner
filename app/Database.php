@@ -63,6 +63,7 @@ final class Database
             self::migrateBudgetWithoutGroups();
             self::migrateBudgetActualAmount();
             self::migratePhotoWindows();
+            self::migrateAccommodation();
             return;
         }
 
@@ -87,6 +88,69 @@ final class Database
         self::migrateBudgetWithoutGroups();
         self::migrateBudgetActualAmount();
         self::migratePhotoWindows();
+        self::migrateAccommodation();
+    }
+
+    private static function migrateAccommodation(): void
+    {
+        $pdo = self::connection();
+        $migrationVersion = hash('sha256', 'accommodation-booking-v1');
+        $migrationCheck = $pdo->prepare('SELECT version FROM schema_migrations WHERE version = :version');
+        $migrationCheck->execute(['version' => $migrationVersion]);
+        if ($migrationCheck->fetchColumn() !== false) {
+            return;
+        }
+
+        $pdo->exec(
+            'CREATE TABLE IF NOT EXISTS accommodation_room_types (
+                id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+                name VARCHAR(190) NOT NULL,
+                capacity SMALLINT UNSIGNED NOT NULL,
+                active TINYINT(1) NOT NULL DEFAULT 1,
+                sort_order SMALLINT UNSIGNED NOT NULL DEFAULT 100,
+                created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                KEY accommodation_room_types_active_order (active, sort_order, id)
+             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
+        );
+        $pdo->exec(
+            'CREATE TABLE IF NOT EXISTS rsvp_accommodation_requests (
+                id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+                submission_id INT UNSIGNED NOT NULL,
+                decision ENUM("yes", "no") NOT NULL,
+                created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE KEY accommodation_request_submission_unique (submission_id),
+                CONSTRAINT accommodation_request_submission_fk FOREIGN KEY (submission_id) REFERENCES rsvp_submissions(id) ON DELETE CASCADE
+             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
+        );
+        $pdo->exec(
+            'CREATE TABLE IF NOT EXISTS rsvp_accommodation_rooms (
+                id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+                request_id INT UNSIGNED NOT NULL,
+                room_type_id INT UNSIGNED NULL,
+                room_type_name VARCHAR(190) NOT NULL,
+                room_type_capacity SMALLINT UNSIGNED NOT NULL,
+                sort_order SMALLINT UNSIGNED NOT NULL DEFAULT 100,
+                created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                KEY accommodation_rooms_request_order (request_id, sort_order, id),
+                CONSTRAINT accommodation_room_request_fk FOREIGN KEY (request_id) REFERENCES rsvp_accommodation_requests(id) ON DELETE CASCADE,
+                CONSTRAINT accommodation_room_type_fk FOREIGN KEY (room_type_id) REFERENCES accommodation_room_types(id) ON DELETE SET NULL
+             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
+        );
+        $pdo->exec(
+            'CREATE TABLE IF NOT EXISTS rsvp_accommodation_assignments (
+                room_id INT UNSIGNED NOT NULL,
+                answer_id INT UNSIGNED NOT NULL,
+                created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY (room_id, answer_id),
+                UNIQUE KEY accommodation_answer_unique (answer_id),
+                CONSTRAINT accommodation_assignment_room_fk FOREIGN KEY (room_id) REFERENCES rsvp_accommodation_rooms(id) ON DELETE CASCADE,
+                CONSTRAINT accommodation_assignment_answer_fk FOREIGN KEY (answer_id) REFERENCES rsvp_answers(id) ON DELETE CASCADE
+             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
+        );
+
+        $insert = $pdo->prepare('INSERT IGNORE INTO schema_migrations (version) VALUES (:version)');
+        $insert->execute(['version' => $migrationVersion]);
     }
 
     /**

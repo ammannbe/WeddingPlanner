@@ -11,7 +11,30 @@
     <article><strong><?= (int) $stats['guests_no'] ?></strong><span>Absagen</span></article>
     <article><strong><?= (int) $stats['vegetarian'] ?></strong><span>Vegetarisch</span></article>
     <article><strong><?= (int) $stats['meat'] ?></strong><span>Fleisch</span></article>
+    <article><strong><?= (int) $stats['accommodation_yes'] ?></strong><span>Haushalte mit Zimmer</span></article>
+    <article><strong><?= (int) $stats['accommodation_no'] ?></strong><span>Ohne Übernachtung</span></article>
+    <article><strong><?= (int) $stats['accommodation_missing'] ?></strong><span>Keine Online-Angabe</span></article>
+    <article><strong><?= (int) $stats['accommodation_rooms'] ?></strong><span>Zimmer</span></article>
+    <article><strong><?= (int) $stats['accommodation_guests'] ?></strong><span>Übernachtende</span></article>
 </section>
+
+<?php if ($roomTypeStats): ?>
+<section class="table-wrap reveal-up dashboard-room-types">
+    <table>
+        <thead><tr><th>Zimmerart</th><th>Kapazität</th><th>Zimmer</th><th>Personen</th></tr></thead>
+        <tbody>
+        <?php foreach ($roomTypeStats as $roomType): ?>
+            <tr>
+                <td><?= h($roomType['room_type_name']) ?></td>
+                <td><?= (int) $roomType['room_type_capacity'] ?></td>
+                <td><?= (int) $roomType['room_count'] ?></td>
+                <td><?= (int) $roomType['guest_count'] ?></td>
+            </tr>
+        <?php endforeach; ?>
+        </tbody>
+    </table>
+</section>
+<?php endif; ?>
 
 <section class="admin-actions reveal-group">
     <a class="feature-card" href="/brautpaar/anmeldungen"><h2>Anmeldungen</h2><p>Antworten, Menüs und Allergene ansehen</p></a>

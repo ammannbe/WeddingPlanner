@@ -87,7 +87,19 @@ try {
             'SELECT id, display_name FROM guests WHERE group_id = :group_id ORDER BY sort_order'
         );
         $statement->execute(['group_id' => (int) $group['id']]);
-        view('rsvp', ['guests' => $statement->fetchAll()], 'Anmeldung');
+        $accommodationEnabled = setting('accommodation_enabled', '0') === '1';
+        $accommodationClosesAt = setting_datetime('accommodation_closes_at');
+        $accommodationOpen = $accommodationEnabled
+            && $accommodationClosesAt !== null
+            && now_in_event_timezone() <= $accommodationClosesAt;
+        view('rsvp', [
+            'guests' => $statement->fetchAll(),
+            'accommodationEnabled' => $accommodationEnabled,
+            'accommodationOpen' => $accommodationOpen,
+            'accommodationClosesAt' => $accommodationClosesAt,
+            'accommodationLocation' => (string) setting('accommodation_location', ''),
+            'roomTypes' => $accommodationEnabled ? Accommodation::roomTypes(true) : [],
+        ], 'Anmeldung');
         exit;
     }
 
@@ -147,6 +159,30 @@ try {
             ];
         }
 
+        $accommodation = null;
+        $accommodationEnabled = setting('accommodation_enabled', '0') === '1';
+        if ($accommodationEnabled) {
+            $accommodationClosesAt = setting_datetime('accommodation_closes_at');
+            $accommodationOpen = $accommodationClosesAt !== null
+                && now_in_event_timezone() <= $accommodationClosesAt;
+            if (!$accommodationOpen && isset($_POST['accommodation'])) {
+                flash('error', 'Die Anmeldefrist für Übernachtungen ist bereits vorbei.');
+                redirect('/anmeldung');
+            }
+            if ($accommodationOpen) {
+                try {
+                    $accommodation = Accommodation::normalizeSubmission(
+                        $_POST['accommodation'] ?? null,
+                        $answers,
+                        Accommodation::roomTypes(true)
+                    );
+                } catch (InvalidArgumentException $exception) {
+                    flash('error', $exception->getMessage());
+                    redirect('/anmeldung');
+                }
+            }
+        }
+
         $pdo = Database::connection();
         $pdo->beginTransaction();
         try {
@@ -165,8 +201,46 @@ try {
                 'INSERT INTO rsvp_answers (submission_id, guest_id, attendance, menu_choice, allergens, note)
                  VALUES (:submission_id, :guest_id, :attendance, :menu_choice, :allergens, :note)'
             );
+            $answerIds = [];
             foreach ($answers as $answer) {
                 $answerStatement->execute(['submission_id' => $submissionId] + $answer);
+                $answerIds[$answer['guest_id']] = (int) $pdo->lastInsertId();
+            }
+            if ($accommodation !== null) {
+                $requestStatement = $pdo->prepare(
+                    'INSERT INTO rsvp_accommodation_requests (submission_id, decision)
+                     VALUES (:submission_id, :decision)'
+                );
+                $requestStatement->execute([
+                    'submission_id' => $submissionId,
+                    'decision' => $accommodation['decision'],
+                ]);
+                $requestId = (int) $pdo->lastInsertId();
+                $roomStatement = $pdo->prepare(
+                    'INSERT INTO rsvp_accommodation_rooms
+                        (request_id, room_type_id, room_type_name, room_type_capacity, sort_order)
+                     VALUES (:request_id, :room_type_id, :room_type_name, :room_type_capacity, :sort_order)'
+                );
+                $assignmentStatement = $pdo->prepare(
+                    'INSERT INTO rsvp_accommodation_assignments (room_id, answer_id)
+                     VALUES (:room_id, :answer_id)'
+                );
+                foreach ($accommodation['rooms'] as $room) {
+                    $roomStatement->execute([
+                        'request_id' => $requestId,
+                        'room_type_id' => $room['room_type_id'],
+                        'room_type_name' => $room['room_type_name'],
+                        'room_type_capacity' => $room['room_type_capacity'],
+                        'sort_order' => $room['sort_order'],
+                    ]);
+                    $roomId = (int) $pdo->lastInsertId();
+                    foreach ($room['guest_ids'] as $guestId) {
+                        $assignmentStatement->execute([
+                            'room_id' => $roomId,
+                            'answer_id' => $answerIds[$guestId],
+                        ]);
+                    }
+                }
             }
             $pdo->commit();
         } catch (Throwable $exception) {
@@ -375,10 +449,28 @@ try {
                 (SELECT COUNT(*) FROM rsvp_answers WHERE attendance = 'yes') AS guests_yes,
                 (SELECT COUNT(*) FROM rsvp_answers WHERE attendance = 'no') AS guests_no,
                 (SELECT COUNT(*) FROM rsvp_answers WHERE menu_choice = 'vegetarian') AS vegetarian,
-                (SELECT COUNT(*) FROM rsvp_answers WHERE menu_choice = 'meat') AS meat"
+                (SELECT COUNT(*) FROM rsvp_answers WHERE menu_choice = 'meat') AS meat,
+                (SELECT COUNT(*) FROM rsvp_accommodation_requests WHERE decision = 'yes') AS accommodation_yes,
+                (SELECT COUNT(*) FROM rsvp_accommodation_requests WHERE decision = 'no') AS accommodation_no,
+                (SELECT COUNT(*) FROM rsvp_submissions rs
+                 LEFT JOIN rsvp_accommodation_requests rar ON rar.submission_id = rs.id
+                 WHERE rar.id IS NULL) AS accommodation_missing,
+                (SELECT COUNT(*) FROM rsvp_accommodation_rooms) AS accommodation_rooms,
+                (SELECT COUNT(*) FROM rsvp_accommodation_assignments) AS accommodation_guests"
         )->fetch();
+        $roomTypeStats = Database::connection()->query(
+            'SELECT room_type_name, room_type_capacity, COUNT(*) AS room_count,
+                    (SELECT COUNT(*) FROM rsvp_accommodation_assignments raa
+                     JOIN rsvp_accommodation_rooms assigned_room ON assigned_room.id = raa.room_id
+                     WHERE assigned_room.room_type_name = rooms.room_type_name
+                       AND assigned_room.room_type_capacity = rooms.room_type_capacity) AS guest_count
+             FROM rsvp_accommodation_rooms rooms
+             GROUP BY room_type_name, room_type_capacity
+             ORDER BY room_type_name, room_type_capacity'
+        )->fetchAll();
         view('admin_dashboard', [
             'stats' => $stats,
+            'roomTypeStats' => $roomTypeStats,
             'generatedAt' => now_in_event_timezone()->format('d.m.Y, H:i'),
             'wallReleased' => released('wall_release_at'),
         ], 'Dashboard');
@@ -1096,6 +1188,7 @@ try {
         view('admin_settings', [
             'photos' => setting_json('photos_json'),
             'hasQr' => trim((string) setting('bank_qr_svg', '')) !== '',
+            'roomTypes' => Accommodation::roomTypes(),
         ], 'Einstellungen');
         exit;
     }
@@ -1104,8 +1197,19 @@ try {
         require_post();
         Auth::requireAdmin();
         $result = Settings::validate($_POST);
-        if ($result['errors'] !== []) {
-            flash('error', implode(' ', array_unique($result['errors'])));
+        $roomTypesResult = Accommodation::validateRoomTypes($_POST['room_types'] ?? []);
+        $errors = array_merge($result['errors'], $roomTypesResult['errors']);
+        if (($result['values']['accommodation_enabled'] ?? '0') === '1') {
+            $activeRoomTypes = array_filter(
+                $roomTypesResult['rows'],
+                static fn(array $roomType): bool => $roomType['active'] === 1
+            );
+            if ($activeRoomTypes === []) {
+                $errors[] = 'Für die aktive Übernachtungsanmeldung braucht es mindestens eine aktive Zimmerart.';
+            }
+        }
+        if ($errors !== []) {
+            flash('error', implode(' ', array_unique($errors)));
             redirect('/brautpaar/einstellungen');
         }
 
@@ -1126,7 +1230,22 @@ try {
             $values['bank_qr_svg'] = '';
         }
 
-        set_content_settings($values);
+        $pdo = Database::connection();
+        $pdo->beginTransaction();
+        try {
+            set_content_settings($values);
+            Accommodation::saveRoomTypes($roomTypesResult['rows']);
+            $pdo->commit();
+        } catch (InvalidArgumentException $exception) {
+            $pdo->rollBack();
+            reset_content_setting_cache();
+            flash('error', $exception->getMessage());
+            redirect('/brautpaar/einstellungen');
+        } catch (Throwable $exception) {
+            $pdo->rollBack();
+            reset_content_setting_cache();
+            throw $exception;
+        }
         date_default_timezone_set(event_timezone()->getName());
         flash('success', 'Die Einstellungen wurden gespeichert.');
         redirect('/brautpaar/einstellungen');
@@ -1146,11 +1265,15 @@ try {
 
     if ($path === '/brautpaar/anmeldungen.csv' && request_method() === 'GET') {
         Auth::requireAdmin();
-        sendCsv('anmeldungen-hochzeit.csv', ['Haushalt', 'Person', 'Teilnahme', 'Menü', 'Allergene', 'Bemerkung', 'Eingang'], array_map(
+        sendCsv('anmeldungen-hochzeit.csv', ['Haushalt', 'Person', 'Teilnahme', 'Menü', 'Allergene', 'Bemerkung', 'Übernachtung Haushalt', 'Übernachtet Person', 'Zimmer', 'Zimmerart', 'Kapazität', 'Belegung', 'Eingang'], array_map(
             static fn(array $row): array => [
                 $row['group_name'], $row['guest_name'], $row['attendance'] === 'yes' ? 'Ja' : 'Nein',
                 $row['menu_choice'] === 'meat' ? 'Fleisch' : ($row['menu_choice'] === 'vegetarian' ? 'Vegetarisch' : ''),
-                $row['allergens'] ?? '', $row['note'] ?? '', $row['submitted_at'],
+                $row['allergens'] ?? '', $row['note'] ?? '',
+                $row['accommodation_decision'] === 'yes' ? 'Ja' : ($row['accommodation_decision'] === 'no' ? 'Nein' : 'Keine Online-Angabe'),
+                $row['room_type_name'] ? 'Ja' : ($row['accommodation_decision'] !== null ? 'Nein' : 'Keine Online-Angabe'),
+                $row['room_number'] ?? '', $row['room_type_name'] ?? '', $row['room_type_capacity'] ?? '',
+                $row['room_occupancy'] ?? '', $row['submitted_at'],
             ],
             fetchRsvpRows()
         ));
@@ -1602,11 +1725,25 @@ function fetchRsvpRows(): array
     return Database::connection()->query(
         'SELECT gg.display_name AS group_name, g.display_name AS guest_name,
                 ra.attendance, ra.menu_choice, ra.allergens, ra.note,
+                rar.decision AS accommodation_decision,
+                CASE WHEN room.id IS NULL THEN NULL ELSE
+                    (SELECT COUNT(*) FROM rsvp_accommodation_rooms preceding
+                     WHERE preceding.request_id = room.request_id
+                       AND (preceding.sort_order < room.sort_order
+                            OR (preceding.sort_order = room.sort_order AND preceding.id <= room.id)))
+                END AS room_number,
+                room.room_type_name, room.room_type_capacity,
+                CASE WHEN room.id IS NULL THEN NULL ELSE
+                    (SELECT COUNT(*) FROM rsvp_accommodation_assignments occupancy WHERE occupancy.room_id = room.id)
+                END AS room_occupancy,
                 DATE_FORMAT(rs.submitted_at, "%d.%m.%Y %H:%i") AS submitted_at
          FROM rsvp_answers ra
          JOIN rsvp_submissions rs ON rs.id = ra.submission_id
          JOIN guests g ON g.id = ra.guest_id
          JOIN guest_groups gg ON gg.id = g.group_id
+         LEFT JOIN rsvp_accommodation_requests rar ON rar.submission_id = rs.id
+         LEFT JOIN rsvp_accommodation_assignments assignment ON assignment.answer_id = ra.id
+         LEFT JOIN rsvp_accommodation_rooms room ON room.id = assignment.room_id
          ORDER BY rs.submitted_at, gg.display_name, g.sort_order'
     )->fetchAll();
 }
