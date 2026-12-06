@@ -228,6 +228,14 @@ function scroll_hint(): string
         . '</button>';
 }
 
+/** Absoluter Login-Link eines Haushalts, den das Brautpaar an Gäste senden kann. */
+function guest_login_url(int $groupId, string $normalizedLogin): string
+{
+    $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+    $host = preg_replace('/[^A-Za-z0-9.:-]/', '', (string) ($_SERVER['HTTP_HOST'] ?? ''));
+    return ($https ? 'https' : 'http') . '://' . $host . '/einladung/' . $groupId . '.' . Auth::guestLinkSignature($groupId, $normalizedLogin);
+}
+
 /** True, wenn die angemeldete Gästegruppe nur aus einer Person besteht (Ansprache «du» statt «ihr»). */
 function guest_is_single(): bool
 {

@@ -39,6 +39,14 @@ try {
         redirect('/willkommen');
     }
 
+    if (preg_match('#^/einladung/(\d+)\.([A-Za-z0-9_-]{20,64})$#', $path, $matches) === 1 && request_method() === 'GET') {
+        if (!Auth::loginGuestByLink((int) $matches[1], $matches[2])) {
+            flash('error', 'Dieser Login-Link ist ungültig. Bitte den Namen gemäss Umschlag der Einladung eingeben.');
+            redirect('/');
+        }
+        redirect('/willkommen');
+    }
+
     if ($path === '/logout' && request_method() === 'POST') {
         require_post();
         Auth::logout();

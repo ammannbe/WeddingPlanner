@@ -49,6 +49,37 @@ final class Auth
         return true;
     }
 
+    /** Signatur für den persönlichen Login-Link eines Haushalts (ungültig, sobald sich der Anmeldename ändert). */
+    public static function guestLinkSignature(int $groupId, string $normalizedLogin): string
+    {
+        $digest = hash_hmac('sha256', 'guest-link|' . $groupId . '|' . $normalizedLogin, Env::require('APP_SECRET'), true);
+        return rtrim(strtr(base64_encode(substr($digest, 0, 16)), '+/', '-_'), '=');
+    }
+
+    /** Meldet einen Haushalt über seinen Login-Link an. */
+    public static function loginGuestByLink(int $groupId, string $signature): bool
+    {
+        if (Security::isRateLimited('guest')) {
+            return false;
+        }
+
+        $statement = Database::connection()->prepare(
+            'SELECT id, normalized_login FROM guest_groups WHERE id = :id AND active = 1'
+        );
+        $statement->execute(['id' => $groupId]);
+        $group = $statement->fetch();
+        if (!$group || !hash_equals(self::guestLinkSignature((int) $group['id'], (string) $group['normalized_login']), $signature)) {
+            Security::recordFailure('guest');
+            return false;
+        }
+
+        Security::clearFailures('guest');
+        session_regenerate_id(true);
+        $_SESSION['guest_group_id'] = (int) $group['id'];
+        unset($_SESSION['admin_authenticated'], $_SESSION['admin_impersonation']);
+        return true;
+    }
+
     /**
      * Das Brautpaar sieht den Gastbereich mit den Rechten eines Haushalts.
      */

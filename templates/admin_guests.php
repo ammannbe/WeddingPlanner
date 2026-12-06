@@ -62,6 +62,7 @@
             <?php if (!$group['active']): ?><p class="field-hint">Deaktiviert – dieser Haushalt kann sich nicht anmelden.</p><?php endif; ?>
             <footer>
                 <a class="button button-secondary" href="/brautpaar/gaeste/<?= (int) $group['id'] ?>">Bearbeiten</a>
+                    <button class="link-button" type="button" data-copy="<?= h(guest_login_url((int) $group['id'], (string) $group['normalized_login'])) ?>" title="Persönlichen Login-Link in die Zwischenablage kopieren"><span>Login-Link kopieren</span></button>
                 <?php if ($group['active']): ?>
                     <form action="/brautpaar/gaeste/ansehen" method="post">
                         <input type="hidden" name="_csrf" value="<?= h(Csrf::token()) ?>">
