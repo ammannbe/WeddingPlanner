@@ -23,7 +23,7 @@ $adminMenu = [
     'Inhalte' => [
         '/brautpaar/wunschliste' => 'Wunschliste',
         '/brautpaar/pinnwand' => 'Pinnwand',
-        '/brautpaar/menu' => 'Menü',
+        '/brautpaar/menu' => 'Hochzeitsmenü',
     ],
     'Verwaltung' => ['/brautpaar/einstellungen' => 'Einstellungen'],
 ];
@@ -43,7 +43,7 @@ $adminMenu = [
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=b76e514f" />
     <meta name="apple-mobile-web-app-title" content="Hochzeitswebsite" />
     <link rel="manifest" href="/site.webmanifest?v=b76e514f" />
-    <link rel="stylesheet" href="/assets/styles.css?v=1796579284">
+    <link rel="stylesheet" href="/assets/styles.css?v=1796580596">
     <script src="/assets/app.js?v=1796578344" defer></script>
 </head>
 <body class="<?= $isAdmin ? 'admin-context has-sidebar' : '' ?>">
@@ -87,13 +87,9 @@ $adminMenu = [
             <span></span><span></span><span></span>
         </button>
         <nav id="site-nav" class="site-nav" aria-label="Hauptnavigation">
-            <a href="/willkommen">Übersicht</a>
-            <a href="/infos">Unser Tag</a>
-            <a href="/anmeldung">Anmeldung</a>
-            <a href="/wunschliste">Wunschliste</a>
-            <a href="/pinnwand">Pinnwand</a>
-            <a href="/schnappschuesse">Schnappschüsse</a>
-            <a href="/menu">Menü</a>
+            <?php foreach (['/willkommen' => 'Übersicht', '/infos' => 'Unser Tag', '/anmeldung' => 'Anmeldung', '/wunschliste' => 'Wunschliste', '/pinnwand' => 'Pinnwand', '/schnappschuesse' => 'Schnappschüsse', '/menu' => 'Hochzeitsmenü'] as $href => $label): ?>
+                <a href="<?= h($href) ?>"<?= $currentPath === $href ? ' class="is-current" aria-current="page"' : '' ?>><?= h($label) ?></a>
+            <?php endforeach; ?>
             <form action="/logout" method="post" class="logout-form">
                 <input type="hidden" name="_csrf" value="<?= h(Csrf::token()) ?>">
                 <button type="submit" class="link-button">Abmelden</button>

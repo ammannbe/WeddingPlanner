@@ -150,6 +150,7 @@ h2 { font-size: clamp(1.45rem, 3vw, 2rem); }
 .site-nav { display: flex; align-items: center; gap: clamp(.6rem, 1.6vw, 1.5rem); font-size: .88rem; }
 .site-nav > a, .link-button { border: 0; padding: .3rem 0; color: var(--ink); background: transparent; text-decoration: none; cursor: pointer; }
 .site-nav > a:hover, .site-nav > a:focus-visible, .link-button:hover { color: var(--gold-text); }
+.site-nav > a.is-current { color: var(--gold-text); font-weight: 650; box-shadow: inset 0 -2px 0 var(--gold); }
 .logout-form { display: inline; }
 .nav-toggle { display: none; width: 44px; height: 44px; border: 0; background: transparent; }
 .nav-toggle span:not(.sr-only) { display: block; width: 24px; height: 2px; margin: 5px auto; background: var(--ink); }
@@ -549,6 +550,7 @@ th { background: var(--paper-deep); font-size: .7rem; letter-spacing: .08em; tex
   .site-nav { position: absolute; top: 73px; left: 1rem; right: 1rem; display: none; flex-direction: column; align-items: stretch; gap: .2rem; padding: 1rem; border: 1px solid rgba(94,70,54,.12); border-radius: 18px; background: var(--white); box-shadow: var(--shadow); }
   .site-nav.is-open { display: flex; }
   .site-nav a, .site-nav .link-button { display: block; width: 100%; padding: .7rem; text-align: left; }
+  .site-nav > a.is-current { border-radius: 10px; background: rgba(217, 155, 40, .16); box-shadow: none; }
   .card-grid, .admin-actions { grid-template-columns: repeat(2, 1fr); }
   .stats-grid { grid-template-columns: repeat(3, 1fr); }
   .bank-card { grid-template-columns: 1fr; }

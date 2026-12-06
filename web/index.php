@@ -342,7 +342,7 @@ try {
             'isReleased' => released('menu_release_at'),
             'menuText' => content_setting('menu_text', ''),
             'hasPdf' => is_file(APP_ROOT . '/storage/menu/menu.pdf'),
-        ], 'Menü');
+        ], 'Hochzeitsmenü');
         exit;
     }
 
@@ -350,7 +350,7 @@ try {
         Auth::requireGuest();
         if (!released('menu_release_at')) {
             http_response_code(404);
-            view('error', ['heading' => 'Noch nicht verfügbar', 'message' => 'Das Menü wird zum konfigurierten Zeitpunkt enthüllt.'], 'Menü');
+            view('error', ['heading' => 'Noch nicht verfügbar', 'message' => 'Das Menü wird zum konfigurierten Zeitpunkt enthüllt.'], 'Hochzeitsmenü');
             exit;
         }
         streamMenuPdf();
@@ -1573,7 +1573,7 @@ try {
         view('admin_menu', [
             'menuText' => content_setting('menu_text', ''),
             'hasPdf' => is_file(APP_ROOT . '/storage/menu/menu.pdf'),
-        ], 'Menü verwalten');
+        ], 'Hochzeitsmenü verwalten');
         exit;
     }
 
@@ -1902,7 +1902,7 @@ function streamMenuPdf(): never
     $path = APP_ROOT . '/storage/menu/menu.pdf';
     if (!is_file($path)) {
         http_response_code(404);
-        view('error', ['heading' => 'PDF noch nicht verfügbar', 'message' => 'Das Menü-PDF wurde noch nicht hinterlegt.'], 'Menü');
+        view('error', ['heading' => 'PDF noch nicht verfügbar', 'message' => 'Das Menü-PDF wurde noch nicht hinterlegt.'], 'Hochzeitsmenü');
         exit;
     }
     header('Content-Type: application/pdf');

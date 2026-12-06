@@ -10,7 +10,7 @@
     <a class="feature-card" href="/wunschliste"><span class="card-icon"><?= icon('gift') ?></span><h2>Wunschliste</h2></a>
     <a class="feature-card" href="/pinnwand"><span class="card-icon"><?= icon('pencil') ?></span><h2>Pinnwand</h2></a>
     <a class="feature-card" href="/schnappschuesse"><span class="card-icon"><?= icon('camera') ?></span><h2>Schnappschüsse</h2></a>
-    <a class="feature-card" href="/menu"><span class="card-icon"><?= icon('cutlery') ?></span><h2>Menü</h2></a>
+    <a class="feature-card" href="/menu"><span class="card-icon"><?= icon('cutlery') ?></span><h2>Hochzeitsmenü</h2></a>
 </section>
 
 <?= scroll_hint() ?>
