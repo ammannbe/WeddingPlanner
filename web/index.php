@@ -97,6 +97,8 @@ try {
             'accommodationLocation' => $accommodationLocation,
             'accommodationClosesAt' => setting_datetime('accommodation_closes_at'),
             'accommodationUrl' => trim((string) setting('accommodation_url', '')),
+            'accommodationPrices' => accommodation_price_rows(),
+            'accommodationPricesNote' => trim((string) setting('accommodation_prices_note', '')),
         ], 'Anmeldung');
         exit;
     }

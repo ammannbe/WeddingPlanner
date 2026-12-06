@@ -174,6 +174,25 @@ function is_couple_login(string $input): bool
     return in_array($canonical($input), array_map($canonical, $candidates), true);
 }
 
+/**
+ * Zimmerpreise aus der Einstellung «accommodation_prices»: eine Zeile pro Zimmerart, «Bezeichnung | Preis».
+ *
+ * @return array<int, array{name:string, price:string}>
+ */
+function accommodation_price_rows(): array
+{
+    $rows = [];
+    foreach (preg_split('/\R/u', (string) setting('accommodation_prices', '')) ?: [] as $line) {
+        $line = trim($line);
+        if ($line === '') {
+            continue;
+        }
+        [$name, $price] = array_pad(array_map('trim', explode('|', $line, 2)), 2, '');
+        $rows[] = ['name' => $name, 'price' => $price];
+    }
+    return $rows;
+}
+
 /** Inline-SVG-Icon (24x24, Linienstil, Farbe über currentColor) für die Kacheln der Gästeseiten. */
 function icon(string $name): string
 {

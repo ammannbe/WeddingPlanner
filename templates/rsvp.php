@@ -2,6 +2,7 @@
     <h1>An- oder Abmeldung</h1>
     <?php if (setting_datetime('rsvp_closes_at') !== null): ?><p class="deadline-badge"><span>Anmeldeschluss</span><strong><?= h(format_event_date(setting_datetime('rsvp_closes_at'))) ?></strong></p><?php endif; ?>
     <p><?= h(you('Bitte füllt die Angaben für jede Person aus.', 'Bitte fülle die Angaben aus.')) ?></p>
+    <p class="notice-inline"><?= h(you('Wir feiern unseren Tag bewusst im Kreis der Erwachsenen und bitten euch deshalb, ohne Kinder zu kommen. Danke für euer Verständnis, wir freuen uns sehr auf euch!', 'Wir feiern unseren Tag bewusst im Kreis der Erwachsenen und bitten dich deshalb, ohne Kinder zu kommen. Danke für dein Verständnis, wir freuen uns sehr auf dich!')) ?></p>
 </section>
 
 <form class="stack-form" action="/anmeldung" method="post">
@@ -37,16 +38,36 @@
                 <p class="accommodation-deadline">Anmeldeschluss: <strong><?= h(format_event_date($accommodationClosesAt)) ?></strong></p>
             <?php endif; ?>
             <p><?= h(you('Ihr könnt direkt beim Hotel ein Zimmer buchen. Nennt bei der Buchung unsere Hochzeit, dann erhaltet ihr einen Rabatt.', 'Du kannst direkt beim Hotel ein Zimmer buchen. Nenne bei der Buchung unsere Hochzeit, dann erhältst du einen Rabatt.')) ?></p>
-            <?php if ($accommodationUrl !== ''): ?>
-                <a class="button button-secondary" href="<?= h($accommodationUrl) ?>" target="_blank" rel="noopener noreferrer">Zum Hotel</a>
-            <?php endif; ?>
+            <div class="accommodation-actions">
+                <?php if ($accommodationPrices): ?>
+                    <button class="button button-secondary" type="button" data-dialog-open="price-dialog">Preise anzeigen</button>
+                <?php endif; ?>
+                <?php if ($accommodationUrl !== ''): ?>
+                    <a class="button button-secondary" href="<?= h($accommodationUrl) ?>" target="_blank" rel="noopener noreferrer">Zum Hotel</a>
+                <?php endif; ?>
+            </div>
         </section>
     <?php endif; ?>
 
     <div class="submit-panel">
-        <p><strong>Wichtig:</strong> Nach dem Absenden sind keine Änderungen mehr online möglich.</p>
         <button class="button button-primary" type="submit">Anmeldung senden</button>
+        <p><strong>Wichtig:</strong> Nach dem Absenden sind keine Änderungen mehr online möglich.</p>
     </div>
 </form>
 
 <?php require APP_ROOT . '/templates/partials/contact_notice.php'; ?>
+
+<?php if ($accommodationShown && $accommodationPrices): ?>
+    <dialog class="price-dialog" id="price-dialog" aria-labelledby="price-dialog-title">
+        <h2 id="price-dialog-title">Preise <?= h($accommodationLocation) ?></h2>
+        <table class="price-table">
+            <tbody>
+                <?php foreach ($accommodationPrices as $row): ?>
+                    <tr><th scope="row"><?= h($row['name']) ?></th><td><?= h($row['price']) ?></td></tr>
+                <?php endforeach; ?>
+            </tbody>
+        </table>
+        <?php if ($accommodationPricesNote !== ''): ?><p class="price-note"><?= nl2br(h($accommodationPricesNote)) ?></p><?php endif; ?>
+        <button class="button button-primary" type="button" data-dialog-close>Schliessen</button>
+    </dialog>
+<?php endif; ?>

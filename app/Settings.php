@@ -33,6 +33,8 @@ final class Settings
             'accommodation_location' => ['label' => 'Hotel / Ort der Übernachtung', 'group' => 'accommodation', 'type' => 'text', 'max' => 190],
             'accommodation_closes_at' => ['label' => 'Anmeldeschluss Übernachtung', 'group' => 'accommodation', 'type' => 'datetime'],
             'accommodation_url' => ['label' => 'Link zum Hotel', 'group' => 'accommodation', 'type' => 'url', 'max' => 500, 'hint' => 'Optional, beginnt mit https://'],
+            'accommodation_prices' => ['label' => 'Zimmerpreise', 'group' => 'accommodation', 'type' => 'textarea', 'max' => 2000, 'rows' => 5, 'hint' => 'Eine Zeile pro Zimmerart: Bezeichnung | Preis. Erscheint im Popup «Preise anzeigen».'],
+            'accommodation_prices_note' => ['label' => 'Hinweis zu den Preisen', 'group' => 'accommodation', 'type' => 'textarea', 'max' => 1000, 'rows' => 3],
 
             'photos_json' => ['label' => 'Fotolinks', 'group' => 'photos', 'type' => 'photos'],
 

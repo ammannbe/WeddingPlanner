@@ -30,7 +30,7 @@ $renderField = static function (array $field) use ($datetimeValue): void {
         }
         echo '</select>';
     } elseif ($field['type'] === 'textarea') {
-        echo '<textarea name="' . h($field['key']) . '" rows="2" maxlength="' . $max . '">' . h(setting($field['key'], '')) . '</textarea>';
+        echo '<textarea name="' . h($field['key']) . '" rows="' . (int) ($field['rows'] ?? 2) . '" maxlength="' . $max . '">' . h(setting($field['key'], '')) . '</textarea>';
     } else {
         echo '<input type="text" name="' . h($field['key']) . '" maxlength="' . $max . '" value="' . h(setting($field['key'], '')) . '">';
     }

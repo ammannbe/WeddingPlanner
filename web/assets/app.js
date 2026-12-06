@@ -895,9 +895,25 @@
         const data = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(data.error || 'Speichern fehlgeschlagen.');
         if (data.redirect) await navigateTo(data.redirect);
+  /** Öffnet und schliesst <dialog>-Popups (Escape und Klick auf den Hintergrund schliessen ebenfalls). */
+  function initDialogs(root) {
+    root.querySelectorAll('[data-dialog-open]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const dialog = document.getElementById(button.dataset.dialogOpen);
+        if (dialog && typeof dialog.showModal === 'function') dialog.showModal();
+      });
+    });
+    root.querySelectorAll('dialog').forEach((dialog) => {
+      dialog.addEventListener('click', (event) => {
+        if (event.target === dialog || event.target.closest('[data-dialog-close]')) dialog.close();
+      });
+    });
+  }
+
       }).catch((error) => {
         showMainFlash('error', error.message || 'Speichern fehlgeschlagen.');
       }).finally(() => {
+    initDialogs(root);
         buttons.forEach((button) => { button.disabled = false; });
       });
     });

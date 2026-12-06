@@ -307,7 +307,8 @@ input:focus, textarea:focus { border-color: var(--gold); box-shadow: 0 0 0 3px r
 .attendance-details label:not(.choice), .stack-form > label, .inline-admin-form label { display: block; margin: 1rem 0; font-weight: 650; }
 .field-label { margin-bottom: .25rem; font-weight: 650; }
 .submit-panel { padding: 1.8rem; border-radius: var(--radius); background: rgba(217, 155, 40, .12); }
-.submit-panel .button { width: 100%; margin-top: 1rem; }
+.submit-panel .button { width: 100%; }
+.submit-panel p { margin: 1rem 0 0; }
 .status-page, .locked-card { text-align: center; }
 .status-mark, .lock-icon { display: block; color: var(--gold); font: 4rem var(--script); }
 
@@ -628,3 +629,16 @@ th { background: var(--paper-deep); font-size: .7rem; letter-spacing: .08em; tex
 .scroll-hint:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
 @keyframes scroll-hint-bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(8px); } }
 @media (prefers-reduced-motion: reduce) { .scroll-hint { animation: none; } }
+
+/* Anmeldung: Kinder-Hinweis, Hotel-Aktionen und Preis-Popup */
+.page-heading .notice-inline { max-width: 640px; margin: 1.2rem auto 0; color: var(--ink); }
+.accommodation-actions { display: flex; flex-wrap: wrap; gap: .7rem; margin-top: 1rem; }
+.price-dialog { width: min(560px, calc(100% - 2rem)); padding: 1.6rem; border: 1px solid rgba(94, 70, 54, .15); border-radius: var(--radius); color: var(--ink); background: var(--white); box-shadow: var(--shadow); }
+.price-dialog::backdrop { background: rgba(60, 44, 33, .45); }
+.price-dialog h2 { margin: 0 0 1rem; font-size: 1.6rem; }
+.price-table { width: 100%; margin-bottom: 1rem; border-collapse: collapse; }
+.price-table th, .price-table td { padding: .65rem 0; border-bottom: 1px solid rgba(94, 70, 54, .12); text-align: left; vertical-align: top; }
+.price-table td { padding-left: 1rem; font-weight: 700; text-align: right; white-space: nowrap; }
+.price-table th { background: transparent; color: var(--ink); font-size: 1rem; font-weight: 500; letter-spacing: normal; text-transform: none; }
+.price-note { color: var(--ink-soft); font-size: .88rem; }
+.price-dialog .button { width: 100%; margin-top: .6rem; }
