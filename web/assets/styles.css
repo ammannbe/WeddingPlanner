@@ -700,7 +700,9 @@ th { background: var(--paper-deep); font-size: .7rem; letter-spacing: .08em; tex
 .install-card [hidden] { display: none !important; }
 
 /* Mehr Luft zwischen den Kacheln und den App-Karten; die Karten untereinander enger */
-.app-sections { display: grid; gap: 1.2rem; margin-top: clamp(4rem, 10vw, 6.5rem); }
+/* Oben so viel Abstand wie unten: Seiten-Innenabstand unten plus Fussbereich */
+.app-sections { display: grid; gap: 1.2rem; margin-top: calc(clamp(2.2rem, 6vw, 6.5rem) + 2.8rem); }
+@media (max-width: 640px) { .app-sections { margin-top: calc(4rem + 2.8rem); } }
 .app-sections .install-card { width: 100%; margin: 0 auto; }
 .install-card p { margin: .4rem 0 0; }
 .install-card .button { margin-top: .9rem; }
