@@ -69,7 +69,7 @@ try {
         view('info', [
             'locations' => visibleLocations($maySeeAll),
             'showsInternal' => $maySeeAll,
-        ], 'Infos');
+        ], 'Unser Tag');
         exit;
     }
 

@@ -36,8 +36,8 @@ $adminMenu = [
     <meta name="theme-color" content="#f7f2e9">
     <meta name="description" content="<?= h($siteName . ($eventDate !== '' ? ' · ' . $eventDate : '')) ?>">
     <title><?= h($fullTitle) ?></title>
-    <link rel="stylesheet" href="/assets/styles.css?v=1796575541">
-    <script src="/assets/app.js?v=1787586100" defer></script>
+    <link rel="stylesheet" href="/assets/styles.css?v=1796577587">
+    <script src="/assets/app.js?v=1796576790" defer></script>
 </head>
 <body class="<?= $isAdmin ? 'admin-context has-sidebar' : '' ?>">
 <a class="skip-link" href="#main">Zum Inhalt springen</a>
@@ -81,7 +81,7 @@ $adminMenu = [
         </button>
         <nav id="site-nav" class="site-nav" aria-label="Hauptnavigation">
             <a href="/willkommen">Übersicht</a>
-            <a href="/infos">Infos</a>
+            <a href="/infos">Unser Tag</a>
             <a href="/anmeldung">Anmeldung</a>
             <a href="/wunschliste">Wunschliste</a>
             <a href="/pinnwand">Pinnwand</a>

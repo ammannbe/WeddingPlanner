@@ -23,3 +23,5 @@
 
     </div>
 </section>
+
+<?= scroll_hint() ?>

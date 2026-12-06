@@ -174,6 +174,31 @@ function is_couple_login(string $input): bool
     return in_array($canonical($input), array_map($canonical, $candidates), true);
 }
 
+/** Inline-SVG-Icon (24x24, Linienstil, Farbe über currentColor) für die Kacheln der Gästeseiten. */
+function icon(string $name): string
+{
+    $shapes = [
+        'info' => '<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><circle cx="12" cy="7.6" r=".6" fill="currentColor"/>',
+        'check' => '<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.5"/>',
+        'gift' => '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M4.5 12v8a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-8M12 8v13"/><path d="M12 8c-1.4-3.2-5-3.6-5-1.3 0 1.6 2 1.3 5 1.3zm0 0c1.4-3.2 5-3.6 5-1.3 0 1.6-2 1.3-5 1.3z"/>',
+        'pencil' => '<path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19l-4 1z"/><path d="M14.5 6.5l3 3"/>',
+        'camera' => '<path d="M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/>',
+        'cutlery' => '<path d="M5 3v5a2 2 0 0 0 4 0V3M7 3v18"/><path d="M16 21V3c2.6 1.2 4 4.2 4 8h-4"/>',
+    ];
+    if (!isset($shapes[$name])) {
+        return '';
+    }
+    return '<svg class="icon" viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' . $shapes[$name] . '</svg>';
+}
+
+/** Runder Pfeil-Button, der sanft nach unten scrollt; app.js blendet ihn am Seitenende aus. */
+function scroll_hint(): string
+{
+    return '<button type="button" class="scroll-hint" data-scroll-hint aria-label="Nach unten scrollen" hidden>'
+        . '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 5v14M6 13l6 6 6-6"/></svg>'
+        . '</button>';
+}
+
 /** True, wenn die angemeldete Gästegruppe nur aus einer Person besteht (Ansprache «du» statt «ihr»). */
 function guest_is_single(): bool
 {

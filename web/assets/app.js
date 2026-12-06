@@ -922,6 +922,26 @@
     try {
       response = await fetch(targetUrl, { credentials: 'same-origin' });
     } catch (_) {
+  /** Pfeil-Button: scrollt ca. 0.75 Seiten nach unten und verschwindet in den letzten 50 px der Seite. */
+  function initScrollHint() {
+    const hint = document.querySelector('[data-scroll-hint]');
+    if (!hint) return;
+    const update = () => {
+      const remaining = document.documentElement.scrollHeight - (window.scrollY + window.innerHeight);
+      const hidden = remaining <= 50;
+      hint.hidden = false;
+      hint.classList.toggle('is-hidden', hidden);
+      hint.tabIndex = hidden ? -1 : 0;
+      hint.setAttribute('aria-hidden', hidden ? 'true' : 'false');
+    };
+    hint.addEventListener('click', () => window.scrollBy({ top: window.innerHeight * 0.75, behavior: 'smooth' }));
+    window.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update);
+    window.addEventListener('load', update);
+    update();
+  }
+
+  initScrollHint();
       window.location.assign(targetUrl);
       return;
     }

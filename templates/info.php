@@ -1,7 +1,6 @@
 <section class="page-heading reveal-up">
-    <p class="eyebrow">Unser Tag</p>
-    <h1>Programm &amp; Orte</h1>
-    <?php if (setting_datetime('wedding_at') !== null): ?><p><?= h(format_event_date(setting_datetime('wedding_at'))) ?></p><?php endif; ?>
+    <h1>Unser Tag</h1>
+    <?php if (setting_datetime('wedding_at') !== null): ?><p class="wedding-date"><?= h(format_event_date(setting_datetime('wedding_at'))) ?></p><?php endif; ?>
 </section>
 
 <section class="timeline reveal-group">

@@ -604,6 +604,30 @@ th { background: var(--paper-deep); font-size: .7rem; letter-spacing: .08em; tex
   /* Aufgaben und Packlisteneinträge stapeln statt in einer Zeile zu quetschen. */
   .planning-task, .packing-item { position: relative; flex-wrap: wrap; padding-right: 2.4rem; }
   .planning-task .field, .packing-item .field { flex: 1 1 100%; min-width: 0; }
+
+/* Kacheln der Gäste-Startseite: nur Icon und Titel, kompakt, auch mobil zwei Spalten */
+.card-grid.feature-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; max-width: 760px; margin: 0 auto; }
+.feature-grid .feature-card { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .7rem; min-height: 130px; padding: 1.2rem .8rem; text-align: center; }
+.feature-grid .feature-card h2 { margin: 0; font-size: 1.35rem; }
+.feature-grid .card-icon { display: block; line-height: 0; }
+.feature-grid .card-icon .icon { width: 34px; height: 34px; }
+@media (max-width: 640px) {
+  .card-grid.feature-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem; }
+  .feature-grid .feature-card { min-height: 108px; padding: 1rem .5rem; }
+  .feature-grid .feature-card h2 { font-size: 1.12rem; }
+}
+
+/* Info-Seite: Datum wie auf der Startseite */
+.page-heading > p.wedding-date:last-child { margin: .6rem 0 0; color: var(--ink); font: 1.25rem var(--serif); letter-spacing: .14em; text-transform: uppercase; }
+
+/* Runder Scroll-Pfeil unten in der Mitte */
+.scroll-hint { position: fixed; z-index: 40; left: 50%; bottom: 1.2rem; display: grid; place-items: center; width: 48px; height: 48px; margin-left: -24px; padding: 0; border: 1px solid rgba(94, 70, 54, .22); border-radius: 50%; color: var(--ink); background: rgba(255, 253, 250, .92); box-shadow: 0 8px 24px rgba(77, 57, 42, .16); cursor: pointer; animation: scroll-hint-bounce 1.8s ease-in-out infinite; transition: opacity .25s, visibility .25s; }
+.scroll-hint[hidden] { display: none; }
+.scroll-hint.is-hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+.scroll-hint:hover { border-color: var(--gold); color: var(--gold); }
+.scroll-hint:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+@keyframes scroll-hint-bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { .scroll-hint { animation: none; } }
   .planning-task-status select { width: 100%; }
   .planning-task > .icon-button, .packing-item > .icon-button { position: absolute; top: .35rem; right: 0; }
   .planning-task .save-state, .packing-item .save-state { flex: 1 1 100%; min-width: 0; text-align: left; }
