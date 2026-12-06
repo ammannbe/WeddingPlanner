@@ -47,6 +47,11 @@ try {
         redirect('/willkommen');
     }
 
+    if ($path === '/offline' && request_method() === 'GET') {
+        view('offline', [], 'Offline');
+        exit;
+    }
+
     if ($path === '/logout' && request_method() === 'POST') {
         require_post();
         Auth::logout();

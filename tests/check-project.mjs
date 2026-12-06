@@ -115,6 +115,8 @@ assert(appScript.includes("'/brautpaar/programm/eintrag'"), 'Programm-Autosave f
 assert(appScript.includes('initWishlistAdmin') && index.includes('/brautpaar/wunschliste/reihenfolge') && index.includes('/brautpaar/wunschliste/loeschen'), 'Wunschliste muss sortier- und löschbar sein');
 const authSource = fs.readFileSync(path.join(root, 'app/Auth.php'), 'utf8');
 assert(schema.includes('CREATE TABLE IF NOT EXISTS auth_tokens') && authSource.includes('bootRememberedLogin') && authSource.includes('forgetRememberedLogin'), 'Dauerhafte Anmeldung über auth_tokens fehlt');
+assert(fs.existsSync(path.join(root, 'web/sw.js')) && index.includes("'/offline'") && appScript.includes('serviceWorker.register'), 'Service-Worker und Offline-Seite fehlen');
+assert(fs.existsSync(path.join(root, 'src/manifest-extra.json')) && appScript.includes('beforeinstallprompt'), 'PWA-Manifest oder Install-Hinweis fehlt');
 assert(appScript.includes('X-Requested-With'), 'AJAX-Formularübermittlung fehlt im Browser-Skript');
 assert(!index.includes('rsvp_accommodation') && !appScript.includes('initAccommodation'), 'Die Zimmerbuchung darf nicht mehr im Code vorkommen');
 assert(!index.includes('final_confirmation'), 'Die Endgültig-Absenden-Checkbox ist entfernt');

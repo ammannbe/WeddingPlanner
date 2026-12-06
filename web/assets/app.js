@@ -1057,6 +1057,64 @@
     update();
   }
 
+  /** Registriert den Service-Worker (Offline-Lesen, Web-Push) und blendet bei fehlender Verbindung einen Hinweis ein. */
+  function initPwa() {
+    const banner = document.querySelector('[data-offline-banner]');
+    const update = () => {
+      document.body.classList.toggle('is-offline', !navigator.onLine);
+      if (banner) banner.hidden = navigator.onLine;
+    };
+    window.addEventListener('online', update);
+    window.addEventListener('offline', update);
+    update();
+
+    // Absenden ist offline nicht möglich: lieber sofort sagen als eine Fehlerseite zeigen.
+    document.addEventListener('submit', (event) => {
+      if (navigator.onLine) return;
+      event.preventDefault();
+      if (banner) { banner.hidden = false; banner.scrollIntoView({ block: 'nearest' }); }
+    }, true);
+
+    if (!('serviceWorker' in navigator)) return;
+    const version = document.querySelector('meta[name="asset-version"]')?.content || '';
+    navigator.serviceWorker.register(`/sw.js?v=${encodeURIComponent(version)}`).catch(() => {});
+  }
+
+  /** «Als App speichern»: Install-Button (Chrome/Android), Anleitung für iOS Safari, Hinweis für andere Browser. */
+  function initInstall() {
+    const card = document.querySelector('[data-install]');
+    if (!card) return;
+    const standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    if (standalone) return;
+
+    const button = card.querySelector('[data-install-button]');
+    const ios = card.querySelector('[data-install-ios]');
+    const other = card.querySelector('[data-install-other]');
+    const isIos = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    let deferred = null;
+
+    const show = () => {
+      card.hidden = false;
+      if (deferred) { button.hidden = false; ios.hidden = true; other.hidden = true; return; }
+      button.hidden = true;
+      ios.hidden = !isIos;
+      other.hidden = isIos;
+    };
+
+    window.addEventListener('beforeinstallprompt', (event) => { event.preventDefault(); deferred = event; show(); });
+    window.addEventListener('appinstalled', () => { card.hidden = true; });
+    button.addEventListener('click', async () => {
+      if (!deferred) return;
+      deferred.prompt();
+      await deferred.userChoice.catch(() => {});
+      deferred = null;
+      show();
+    });
+    show();
+  }
+
+  initInstall();
+  initPwa();
   initScrollHint();
   initMain(document);
 })();

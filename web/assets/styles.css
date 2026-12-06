@@ -684,3 +684,18 @@ th { background: var(--paper-deep); font-size: .7rem; letter-spacing: .08em; tex
 .status-mark .icon, .lock-icon .icon { display: block; width: 56px; height: 56px; margin: 0 auto; }
 .action-card .card-icon { display: block; line-height: 0; }
 .action-card .card-icon .icon { width: 34px; height: 34px; }
+
+/* Offline-Hinweis */
+.offline-banner { position: sticky; z-index: 200; top: 0; padding: .6rem 1rem; color: #fff; background: #5e4636; font-size: .85rem; text-align: center; }
+.offline-banner[hidden] { display: none; }
+
+/* «Als App speichern» */
+.install-card { max-width: 640px; margin: 3rem auto 0; padding: 1.6rem; border: 1px solid rgba(94, 70, 54, .12); border-radius: var(--radius); background: rgba(255, 253, 250, .86); box-shadow: 0 12px 40px rgba(77, 57, 42, .07); text-align: center; }
+.install-card[hidden] { display: none; }
+.install-card .card-icon { display: block; line-height: 0; }
+.install-card .card-icon .icon { width: 34px; height: 34px; }
+.install-card h2 { margin: .6rem 0 .5rem; }
+.install-card p { color: var(--ink-soft); }
+.install-steps { display: inline-block; margin: .5rem 0 0; padding-left: 1.3rem; text-align: left; }
+.install-hint { margin-bottom: 0; }
+.install-card [hidden] { display: none !important; }

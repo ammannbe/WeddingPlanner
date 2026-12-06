@@ -203,6 +203,20 @@ function contribution_label(int $persons): string
     };
 }
 
+/** Gemeinsame Version für CSS, JS und Service-Worker; ändert sich automatisch, sobald eine der Dateien geändert wird. */
+function asset_version(): string
+{
+    static $version = null;
+    if ($version === null) {
+        $hash = '';
+        foreach (['/assets/styles.css', '/assets/app.js', '/sw.js'] as $file) {
+            $hash .= (string) @md5_file(APP_ROOT . '/web' . $file);
+        }
+        $version = substr(md5($hash), 0, 10);
+    }
+    return $version;
+}
+
 /** Inline-SVG-Icon (24x24, Linienstil, Farbe über currentColor) für die Kacheln der Gästeseiten. */
 function icon(string $name): string
 {

@@ -137,6 +137,9 @@ const withVersion = (url) => `${url}?v=${version}`;
 const manifestFile = path.join(outDir, 'site.webmanifest');
 const manifest = JSON.parse(fs.readFileSync(manifestFile, 'utf8'));
 manifest.icons.forEach((icon) => (icon.src = withVersion(icon.src)));
+// Project-specific PWA fields (start_url, scope, ...) live in src/manifest-extra.json and survive regeneration.
+const extraFile = path.join(project, 'src', 'manifest-extra.json');
+if (fs.existsSync(extraFile)) Object.assign(manifest, JSON.parse(fs.readFileSync(extraFile, 'utf8')));
 fs.writeFileSync(manifestFile, JSON.stringify(manifest, null, 2) + '\n');
 
 const markups = JSON.parse(fs.readFileSync(path.join(tmp, 'markups.json'), 'utf8'))

@@ -34,6 +34,7 @@ $adminMenu = [
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#f7f2e9">
+    <meta name="asset-version" content="<?= h(asset_version()) ?>">
     <meta name="description" content="<?= h($siteName . ($eventDate !== '' ? ' · ' . $eventDate : '')) ?>">
     <title><?= h($fullTitle) ?></title>
     <?php /* https://realfavicongenerator.net */ ?>
@@ -43,11 +44,12 @@ $adminMenu = [
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=b76e514f" />
     <meta name="apple-mobile-web-app-title" content="Hochzeitswebsite" />
     <link rel="manifest" href="/site.webmanifest?v=b76e514f" />
-    <link rel="stylesheet" href="/assets/styles.css?v=1796583271">
-    <script src="/assets/app.js?v=1796583271" defer></script>
+    <link rel="stylesheet" href="/assets/styles.css?v=<?= h(asset_version()) ?><?= h(asset_version()) ?>">
+    <script src="/assets/app.js?v=<?= h(asset_version()) ?>" defer></script>
 </head>
 <body class="<?= $isAdmin ? 'admin-context has-sidebar' : '' ?>">
 <a class="skip-link" href="#main">Zum Inhalt springen</a>
+<div class="offline-banner" data-offline-banner role="status" hidden>Du bist offline. Bereits besuchte Seiten kannst du weiter lesen, Änderungen sind erst wieder mit Internet möglich.</div>
 
 <?php if ($isAdmin): ?>
     <header class="admin-bar">

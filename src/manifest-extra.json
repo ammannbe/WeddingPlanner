@@ -1,0 +1,9 @@
+{
+  "id": "/",
+  "description": "Unsere Hochzeitsseite",
+  "lang": "de-CH",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait"
+}

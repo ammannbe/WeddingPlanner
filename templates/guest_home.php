@@ -13,4 +13,6 @@
     <a class="feature-card" href="/menu"><span class="card-icon"><?= icon('cutlery') ?></span><h2>Hochzeitsmenü</h2></a>
 </section>
 
+<?php require APP_ROOT . '/templates/partials/install_app.php'; ?>
+
 <?= scroll_hint() ?>
