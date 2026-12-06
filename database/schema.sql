@@ -36,6 +36,32 @@ CREATE TABLE IF NOT EXISTS auth_tokens (
     CONSTRAINT auth_tokens_group_fk FOREIGN KEY (group_id) REFERENCES guest_groups(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS push_subscriptions (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    endpoint_hash CHAR(64) NOT NULL UNIQUE,
+    endpoint TEXT NOT NULL,
+    p256dh VARCHAR(255) NOT NULL,
+    auth VARCHAR(64) NOT NULL,
+    audience ENUM('guest', 'couple') NOT NULL,
+    group_id INT UNSIGNED NULL,
+    notify_rsvp TINYINT(1) NOT NULL DEFAULT 0,
+    failures TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    last_success_at DATETIME NULL,
+    KEY push_subscriptions_audience (audience, group_id),
+    CONSTRAINT push_subscriptions_group_fk FOREIGN KEY (group_id) REFERENCES guest_groups(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS push_deliveries (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    subscription_id INT UNSIGNED NOT NULL,
+    event_key VARCHAR(120) NOT NULL,
+    sent_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY push_delivery_unique (subscription_id, event_key),
+    KEY push_deliveries_sent (subscription_id, sent_at),
+    CONSTRAINT push_delivery_subscription_fk FOREIGN KEY (subscription_id) REFERENCES push_subscriptions(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS rsvp_submissions (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     group_id INT UNSIGNED NOT NULL UNIQUE,

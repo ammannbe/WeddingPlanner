@@ -47,6 +47,65 @@ try {
         redirect('/willkommen');
     }
 
+    if (preg_match('#^/push/(abonnieren|abbestellen|status|rsvp|test)$#', $path, $matches) === 1 && request_method() === 'POST') {
+        require_post();
+        header('Content-Type: application/json; charset=utf-8');
+        $pushGroup = Auth::guestGroup();
+        $pushAdmin = Auth::isAdmin();
+        if ((!$pushAdmin && $pushGroup === null) || Auth::isImpersonating() || !WebPush::isConfigured()) {
+            http_response_code(403);
+            echo json_encode(['error' => 'Benachrichtigungen sind hier nicht verfügbar.']);
+            exit;
+        }
+        $audience = $pushAdmin ? 'couple' : 'guest';
+        $groupId = $pushAdmin ? null : (int) $pushGroup['id'];
+        $isToastmaster = !$pushAdmin && (int) ($pushGroup['is_toastmaster'] ?? 0) === 1;
+        $endpoint = trim((string) ($_POST['endpoint'] ?? ''));
+        $own = $endpoint !== '' ? Notifications::status($endpoint) : null;
+        $ownsEndpoint = $own !== null && $own['audience'] === $audience && ($own['group_id'] === null ? $groupId === null : (int) $own['group_id'] === $groupId);
+
+        switch ($matches[1]) {
+            case 'abonnieren':
+                $_POST['notify_rsvp'] = $isToastmaster ? (string) ($_POST['notify_rsvp'] ?? '0') : '0';
+                if (!Notifications::subscribe($_POST, $audience, $groupId)) {
+                    http_response_code(422);
+                    echo json_encode(['error' => 'Das Abonnement ist ungültig.']);
+                    exit;
+                }
+                echo json_encode(['ok' => true]);
+                break;
+            case 'abbestellen':
+                if ($ownsEndpoint) {
+                    Notifications::unsubscribe($endpoint);
+                }
+                echo json_encode(['ok' => true]);
+                break;
+            case 'status':
+                echo json_encode(['subscribed' => $ownsEndpoint, 'notify_rsvp' => $ownsEndpoint && (int) $own['notify_rsvp'] === 1]);
+                break;
+            case 'rsvp':
+                if ($ownsEndpoint && $isToastmaster) {
+                    Notifications::setNotifyRsvp($endpoint, ($_POST['notify_rsvp'] ?? '0') === '1');
+                }
+                echo json_encode(['ok' => true]);
+                break;
+            case 'test':
+                if (!$pushAdmin) {
+                    http_response_code(403);
+                    echo json_encode(['error' => 'Nur für das Brautpaar.']);
+                    exit;
+                }
+                echo json_encode(['ok' => true, 'sent' => Notifications::pushToCouple([
+                    'title' => 'Testmeldung',
+                    'body' => 'Benachrichtigungen funktionieren auf diesem Gerät.',
+                    'url' => '/brautpaar/dashboard',
+                    'tag' => 'test',
+                ])]);
+                break;
+        }
+        exit;
+    }
+
     if ($path === '/offline' && request_method() === 'GET') {
         view('offline', [], 'Offline');
         exit;
@@ -235,7 +294,7 @@ try {
         try {
             $pdo->beginTransaction();
             $check = $pdo->prepare(
-                'SELECT id FROM wishlist_items
+                'SELECT id, title FROM wishlist_items
                  WHERE id = :id AND active = 1 FOR UPDATE'
             );
             $check->execute(['id' => $itemId]);
@@ -261,6 +320,7 @@ try {
             );
             $insert->execute(['item_id' => $itemId, 'group_id' => (int) $group['id']]);
             $pdo->commit();
+            Notifications::onWishContribution((string) $item['title'], $group);
             flash('success', you('Danke! Euer Beitrag zu diesem Wunsch ist notiert.', 'Danke! Dein Beitrag zu diesem Wunsch ist notiert.'));
         } catch (PDOException $exception) {
             if ($pdo->inTransaction()) {

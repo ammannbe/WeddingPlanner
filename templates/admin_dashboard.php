@@ -36,3 +36,4 @@
     </form>
 </section>
 
+<?php $pushAudience = 'couple'; require APP_ROOT . '/templates/partials/push_card.php'; ?>

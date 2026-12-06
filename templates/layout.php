@@ -35,6 +35,7 @@ $adminMenu = [
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#f7f2e9">
     <meta name="asset-version" content="<?= h(asset_version()) ?>">
+    <meta name="csrf-token" content="<?= h(Csrf::token()) ?>">
     <meta name="description" content="<?= h($siteName . ($eventDate !== '' ? ' · ' . $eventDate : '')) ?>">
     <title><?= h($fullTitle) ?></title>
     <?php /* https://realfavicongenerator.net */ ?>

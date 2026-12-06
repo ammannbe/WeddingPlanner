@@ -1113,7 +1113,115 @@
     show();
   }
 
+  /** Web-Push: Opt-in pro Gerät (Gäste und Brautpaar), Tafelmajor-Option und Testmeldung. */
+  function initPush() {
+    const card = document.querySelector('[data-push]');
+    if (!card) return;
+    const toggle = card.querySelector('[data-push-toggle]');
+    const note = card.querySelector('[data-push-note]');
+    const rsvpOption = card.querySelector('[data-push-rsvp]');
+    const rsvpBox = rsvpOption?.querySelector('input');
+    const test = card.querySelector('[data-push-test]');
+    const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
+    const standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    const isIos = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const supported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+
+    const say = (text) => { note.textContent = text; note.hidden = !text; };
+    const post = async (url, fields) => {
+      const response = await fetch(url, { method: 'POST', body: new URLSearchParams({ _csrf: csrf, ...fields }), headers: { 'X-Requested-With': 'fetch' }, credentials: 'same-origin' });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'Das hat nicht geklappt.');
+      return data;
+    };
+    const keyBytes = (value) => {
+      const padded = value.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(value.length / 4) * 4, '=');
+      return Uint8Array.from(atob(padded), (c) => c.charCodeAt(0));
+    };
+
+    if (!supported) {
+      if (isIos && !standalone) {
+        card.hidden = false;
+        say('Auf dem iPhone zuerst die Seite als App speichern (siehe oben). Danach lassen sich Benachrichtigungen aktivieren.');
+      }
+      return;
+    }
+
+    card.hidden = false;
+    let subscription = null;
+
+    const render = async () => {
+      toggle.hidden = false;
+      toggle.textContent = subscription ? 'Benachrichtigungen ausschalten' : 'Benachrichtigungen aktivieren';
+      toggle.classList.toggle('button-secondary', Boolean(subscription));
+      toggle.classList.toggle('button-primary', !subscription);
+      if (test) test.hidden = !subscription;
+      if (rsvpOption) {
+        rsvpOption.hidden = !subscription;
+        if (subscription) {
+          const state = await post('/push/status', { endpoint: subscription.endpoint }).catch(() => ({}));
+          rsvpBox.checked = Boolean(state.notify_rsvp);
+        }
+      }
+      if (Notification.permission === 'denied') {
+        say('Benachrichtigungen sind in den Einstellungen deines Browsers blockiert.');
+        toggle.hidden = true;
+      }
+    };
+
+    (async () => {
+      const registration = await navigator.serviceWorker.ready;
+      subscription = await registration.pushManager.getSubscription();
+      if (subscription) {
+        const state = await post('/push/status', { endpoint: subscription.endpoint }).catch(() => ({}));
+        if (!state.subscribed) {
+          // Das Gerät ist abonniert, der Server kennt es aber nicht (mehr): erneut anmelden.
+          const json = subscription.toJSON();
+          await post('/push/abonnieren', { endpoint: subscription.endpoint, p256dh: json.keys.p256dh, auth: json.keys.auth, notify_rsvp: '0' }).catch(() => {});
+        }
+      }
+      await render();
+    })().catch(() => { card.hidden = true; });
+
+    toggle.addEventListener('click', async () => {
+      toggle.disabled = true;
+      say('');
+      try {
+        const registration = await navigator.serviceWorker.ready;
+        if (subscription) {
+          await post('/push/abbestellen', { endpoint: subscription.endpoint });
+          await subscription.unsubscribe();
+          subscription = null;
+        } else {
+          const permission = await Notification.requestPermission();
+          if (permission !== 'granted') { say('Ohne Erlaubnis können wir keine Benachrichtigungen senden.'); return; }
+          subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(card.dataset.pushKey) });
+          const json = subscription.toJSON();
+          await post('/push/abonnieren', { endpoint: subscription.endpoint, p256dh: json.keys.p256dh, auth: json.keys.auth, notify_rsvp: rsvpBox?.checked ? '1' : '0' });
+        }
+      } catch (error) {
+        say(error.message || 'Das hat nicht geklappt.');
+      } finally {
+        toggle.disabled = false;
+        await render();
+      }
+    });
+
+    rsvpBox?.addEventListener('change', () => {
+      if (subscription) post('/push/rsvp', { endpoint: subscription.endpoint, notify_rsvp: rsvpBox.checked ? '1' : '0' }).catch((error) => say(error.message));
+    });
+
+    test?.addEventListener('click', async () => {
+      test.disabled = true;
+      try {
+        const result = await post('/push/test', {});
+        say(result.sent > 0 ? `Testmeldung an ${result.sent} Gerät${result.sent === 1 ? '' : 'e'} gesendet.` : 'Es wurde keine Meldung zugestellt.');
+      } catch (error) { say(error.message); } finally { test.disabled = false; }
+    });
+  }
+
   initInstall();
+  initPush();
   initPwa();
   initScrollHint();
   initMain(document);

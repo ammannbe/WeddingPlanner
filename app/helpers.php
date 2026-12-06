@@ -227,6 +227,7 @@ function icon(string $name): string
         'pencil' => '<path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19l-4 1z"/><path d="M14.5 6.5l3 3"/>',
         'upload' => '<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>',
         'download' => '<path d="M12 4v12M7 11l5 5 5-5M4 20h16"/>',
+        'bell' => '<path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
         'camera' => '<path d="M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/>',
         'cutlery' => '<path d="M5 3v5a2 2 0 0 0 4 0V3M7 3v18"/><path d="M16 21V3c2.6 1.2 4 4.2 4 8h-4"/>',
     ];

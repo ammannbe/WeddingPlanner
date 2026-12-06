@@ -20,7 +20,8 @@ final class Auth
             'SELECT gg.id, gg.display_name,
                     EXISTS (SELECT 1 FROM guests g
                             WHERE g.group_id = gg.id AND (g.is_toastmaster = 1 OR g.is_witness = 1)) AS is_privileged,
-                    (SELECT COUNT(*) FROM guests gc WHERE gc.group_id = gg.id) AS guest_count
+                    (SELECT COUNT(*) FROM guests gc WHERE gc.group_id = gg.id) AS guest_count,
+                    EXISTS (SELECT 1 FROM guests gt WHERE gt.group_id = gg.id AND gt.is_toastmaster = 1) AS is_toastmaster
              FROM guest_groups gg WHERE gg.id = :id AND gg.active = 1'
         );
         $statement->execute(['id' => (int) $groupId]);

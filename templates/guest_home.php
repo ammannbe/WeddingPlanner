@@ -14,5 +14,6 @@
 </section>
 
 <?php require APP_ROOT . '/templates/partials/install_app.php'; ?>
+<?php $pushAudience = 'guest'; require APP_ROOT . '/templates/partials/push_card.php'; ?>
 
 <?= scroll_hint() ?>

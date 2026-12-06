@@ -2,12 +2,140 @@
 
 declare(strict_types=1);
 
-/** Benachrichtigungen an das Brautpaar und die Tafelmajore (E-Mail, später auch Push). */
+/**
+ * Benachrichtigungen: E-Mail und Web-Push an das Brautpaar, die Tafelmajore und die Gäste.
+ *
+ * Zeitgesteuerte Meldungen (Erinnerungen, Freischaltungen) verschickt `bin/notify.php` per Cron; ereignisgesteuerte
+ * (neue Anmeldung, neuer Wunsch-Beitrag) gehen direkt beim Speichern raus. Fehler blockieren nie eine Anfrage.
+ */
 final class Notifications
 {
+    /** Tageszeitfenster für zeitgesteuerte Meldungen (Ortszeit); ausserhalb wird auf den nächsten Morgen verschoben. */
+    private const SEND_FROM_HOUR = 8;
+    private const SEND_UNTIL_HOUR = 21;
+    /** So lange nach dem geplanten Zeitpunkt wird eine Meldung noch nachgeholt (z. B. bei Verschiebung auf den nächsten Tag). */
+    private const GRACE_HOURS = 72;
+
+    /** @var (callable(array, string): int)|null Ersatz für den Versand (Tests) */
+    private static $sender = null;
+
+    public static function useSender(?callable $sender): void
+    {
+        self::$sender = $sender;
+    }
+
+    // ---------------------------------------------------------------- Abonnements
+
+    /** @param array<string, mixed> $input */
+    public static function subscribe(array $input, string $audience, ?int $groupId): bool
+    {
+        $endpoint = trim((string) ($input['endpoint'] ?? ''));
+        $p256dh = trim((string) ($input['p256dh'] ?? ''));
+        $auth = trim((string) ($input['auth'] ?? ''));
+        $secure = preg_match('#^https://#i', $endpoint) === 1 || (Env::get('PUSH_ALLOW_INSECURE', '') === '1' && preg_match('#^http://#i', $endpoint) === 1);
+        if (!$secure || strlen($endpoint) > 2000 || strlen(WebPush::b64uDecode($p256dh)) !== 65 || strlen(WebPush::b64uDecode($auth)) < 16) {
+            return false;
+        }
+        $statement = Database::connection()->prepare(
+            'INSERT INTO push_subscriptions (endpoint_hash, endpoint, p256dh, auth, audience, group_id, notify_rsvp)
+             VALUES (:hash, :endpoint, :p256dh, :auth, :audience, :group_id, :notify_rsvp)
+             ON DUPLICATE KEY UPDATE endpoint = VALUES(endpoint), p256dh = VALUES(p256dh), auth = VALUES(auth),
+                 audience = VALUES(audience), group_id = VALUES(group_id), notify_rsvp = VALUES(notify_rsvp), failures = 0'
+        );
+        $statement->execute([
+            'hash' => hash('sha256', $endpoint),
+            'endpoint' => $endpoint,
+            'p256dh' => $p256dh,
+            'auth' => $auth,
+            'audience' => $audience,
+            'group_id' => $groupId,
+            'notify_rsvp' => ($input['notify_rsvp'] ?? '0') === '1' ? 1 : 0,
+        ]);
+        return true;
+    }
+
+    public static function unsubscribe(string $endpoint): void
+    {
+        Database::connection()->prepare('DELETE FROM push_subscriptions WHERE endpoint_hash = :hash')
+            ->execute(['hash' => hash('sha256', $endpoint)]);
+    }
+
+    /** @return array{audience:string, group_id:?int, notify_rsvp:int}|null */
+    public static function status(string $endpoint): ?array
+    {
+        $statement = Database::connection()->prepare(
+            'SELECT audience, group_id, notify_rsvp FROM push_subscriptions WHERE endpoint_hash = :hash'
+        );
+        $statement->execute(['hash' => hash('sha256', $endpoint)]);
+        return $statement->fetch() ?: null;
+    }
+
+    public static function setNotifyRsvp(string $endpoint, bool $enabled): void
+    {
+        Database::connection()->prepare('UPDATE push_subscriptions SET notify_rsvp = :on WHERE endpoint_hash = :hash')
+            ->execute(['on' => $enabled ? 1 : 0, 'hash' => hash('sha256', $endpoint)]);
+    }
+
+    // ---------------------------------------------------------------- Versand
+
+    /** @param array<string, mixed> $subscription @param array{title:string, body:string, url?:string, tag?:string} $message */
+    public static function deliver(array $subscription, array $message): bool
+    {
+        try {
+            $payload = json_encode($message, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+            $status = self::$sender !== null ? (self::$sender)($subscription, $payload) : WebPush::send($subscription, $payload);
+        } catch (Throwable $exception) {
+            error_log('Notifications::deliver: ' . $exception->getMessage());
+            $status = 0;
+        }
+
+        $pdo = Database::connection();
+        if ($status >= 200 && $status < 300) {
+            $pdo->prepare('UPDATE push_subscriptions SET last_success_at = NOW(), failures = 0 WHERE id = :id')->execute(['id' => $subscription['id']]);
+            return true;
+        }
+        if ($status === 404 || $status === 410) {
+            $pdo->prepare('DELETE FROM push_subscriptions WHERE id = :id')->execute(['id' => $subscription['id']]);
+        } else {
+            $pdo->prepare('UPDATE push_subscriptions SET failures = failures + 1 WHERE id = :id')->execute(['id' => $subscription['id']]);
+            $pdo->exec('DELETE FROM push_subscriptions WHERE failures >= 8');
+        }
+        return false;
+    }
+
+    /** @return array<int, array<string, mixed>> */
+    private static function subscriptions(string $where, array $params = []): array
+    {
+        $statement = Database::connection()->prepare('SELECT * FROM push_subscriptions WHERE ' . $where);
+        $statement->execute($params);
+        return $statement->fetchAll();
+    }
+
+    /** @param array{title:string, body:string, url?:string, tag?:string} $message */
+    public static function pushToCouple(array $message): int
+    {
+        $sent = 0;
+        foreach (self::subscriptions("audience = 'couple'") as $subscription) {
+            $sent += self::deliver($subscription, $message) ? 1 : 0;
+        }
+        return $sent;
+    }
+
+    /** Tafelmajore, die neue Anmeldungen per Push erhalten wollen (nicht der anmeldende Haushalt selbst). */
+    private static function pushToRsvpWatchers(array $message, ?int $exceptGroupId): int
+    {
+        $sent = 0;
+        foreach (self::subscriptions("audience = 'guest' AND notify_rsvp = 1 AND (group_id IS NULL OR group_id <> :except)", ['except' => (int) $exceptGroupId]) as $subscription) {
+            $sent += self::deliver($subscription, $message) ? 1 : 0;
+        }
+        return $sent;
+    }
+
+    // ---------------------------------------------------------------- Ereignisse
+
     /**
-     * Informiert Brautpaar und Tafelmajor per E-Mail über eine neue Anmeldung. Die Mails enthalten nur Zahlen und den
-     * Haushaltsnamen, keine Allergene oder Bemerkungen.
+     * Neue Anmeldung: E-Mail an Brautpaar und Tafelmajor (nur Zahlen und Haushaltsname, keine Allergene) und Push an
+     * das Brautpaar sowie an Tafelmajore mit Opt-in.
      *
      * @param array<string, mixed> $group
      * @param array<int, array{attendance:string, menu_choice:?string, allergens:?string, note:?string}> $answers
@@ -44,8 +172,143 @@ final class Notifications
             if ($toastmaster !== '' && strcasecmp($toastmaster, $couple) !== 0) {
                 Mailer::send($toastmaster, $subject, $toastmasterBody);
             }
+
+            $message = [
+                'title' => 'Neue Anmeldung',
+                'body' => (string) $group['display_name'] . ': ' . $yes . ' Zusage' . ($yes === 1 ? '' : 'n') . ', ' . $no . ' Absage' . ($no === 1 ? '' : 'n'),
+                'url' => '/brautpaar/anmeldungen',
+                'tag' => 'rsvp-' . (int) $group['id'],
+            ];
+            self::pushToCouple($message);
+            self::pushToRsvpWatchers(['url' => '/willkommen'] + $message, (int) $group['id']);
         } catch (Throwable $exception) {
             error_log('Notifications::onRsvpSubmitted: ' . $exception->getMessage());
         }
+    }
+
+    /** @param array<string, mixed> $group */
+    public static function onWishContribution(string $itemTitle, array $group): void
+    {
+        try {
+            self::pushToCouple([
+                'title' => 'Neuer Beitrag zur Wunschliste',
+                'body' => (string) $group['display_name'] . ' beteiligt sich an «' . $itemTitle . '».',
+                'url' => '/brautpaar/wunschliste',
+                'tag' => 'wish',
+            ]);
+        } catch (Throwable $exception) {
+            error_log('Notifications::onWishContribution: ' . $exception->getMessage());
+        }
+    }
+
+    // ---------------------------------------------------------------- Zeitplan
+
+    /**
+     * Alle zeitgesteuerten Meldungen aus den Einstellungen. Der Schlüssel enthält das Datum, damit eine verschobene
+     * Freigabe erneut ausgelöst wird.
+     *
+     * @return array<int, array{key:string, fire:DateTimeImmutable, audience:string, title:string, body:array{0:string,1:string}, url:string, only_unanswered?:bool}>
+     */
+    public static function scheduledEvents(): array
+    {
+        $events = [];
+        $add = static function (string $name, ?DateTimeImmutable $fire, string $audience, string $title, array $body, string $url, array $extra = []) use (&$events): void {
+            if ($fire !== null) {
+                $events[] = ['key' => $name . ':' . $fire->format('YmdHi'), 'fire' => $fire, 'audience' => $audience, 'title' => $title, 'body' => $body, 'url' => $url] + $extra;
+            }
+        };
+        $morning = static fn (?DateTimeImmutable $day, string $modify): ?DateTimeImmutable => $day?->modify($modify)->setTime(9, 0);
+
+        $wedding = setting_datetime('wedding_at');
+        $add('wedding-30d', $morning($wedding, '-30 days'), 'guest', 'Noch ein Monat', ['In einem Monat ist es soweit. Wir freuen uns auf euch!', 'In einem Monat ist es soweit. Wir freuen uns auf dich!'], '/willkommen');
+        $add('wedding-7d', $morning($wedding, '-7 days'), 'guest', 'Noch eine Woche', ['In einer Woche feiern wir. Wir freuen uns auf euch!', 'In einer Woche feiern wir. Wir freuen uns auf dich!'], '/willkommen');
+
+        $closes = setting_datetime('rsvp_closes_at');
+        $closesText = $closes !== null ? format_event_date($closes) : '';
+        $add('rsvp-reminder', $morning($closes, '-7 days'), 'guest', 'Anmeldung nicht vergessen', [
+            'Der Anmeldeschluss ist am ' . $closesText . '. Bitte meldet euch noch an.',
+            'Der Anmeldeschluss ist am ' . $closesText . '. Bitte melde dich noch an.',
+        ], '/anmeldung', ['only_unanswered' => true]);
+
+        $add('photos-open', setting_datetime('photos_release_at'), 'guest', 'Schnappschüsse sind freigeschaltet', ['Jetzt könnt ihr eure Fotos mit uns teilen.', 'Jetzt kannst du deine Fotos mit uns teilen.'], '/schnappschuesse');
+        $add('menu-online', setting_datetime('menu_release_at'), 'guest', 'Das Hochzeitsmenü ist online', ['Schaut euch an, was euch erwartet.', 'Schau dir an, was dich erwartet.'], '/menu');
+        $add('wall-open', setting_datetime('wall_release_at'), 'couple', 'Die Pinnwand ist geöffnet', ['Die Nachrichten der Gäste warten auf euch.', 'Die Nachrichten der Gäste warten auf euch.'], '/brautpaar/pinnwand');
+
+        usort($events, static fn (array $a, array $b): int => $a['fire'] <=> $b['fire']);
+        return $events;
+    }
+
+    /**
+     * Verschickt fällige zeitgesteuerte Meldungen. Pro Abonnement geht höchstens eine solche Meldung pro Tag raus,
+     * damit sich Erinnerungen nicht überschneiden; weitere rutschen auf den nächsten Tag (bis zu 72 Stunden nach dem
+     * geplanten Zeitpunkt). Versendet wird nur zwischen 08:00 und 21:00 Ortszeit.
+     *
+     * @return array{sent:int, skipped_quiet_hours:bool}
+     */
+    public static function dispatchDue(?DateTimeImmutable $now = null): array
+    {
+        $now ??= now_in_event_timezone();
+        $hour = (int) $now->format('G');
+        if ($hour < self::SEND_FROM_HOUR || $hour >= self::SEND_UNTIL_HOUR) {
+            return ['sent' => 0, 'skipped_quiet_hours' => true];
+        }
+
+        $events = array_filter(
+            self::scheduledEvents(),
+            static fn (array $event): bool => $event['fire'] <= $now && $now <= $event['fire']->modify('+' . self::GRACE_HOURS . ' hours')
+        );
+        if ($events === []) {
+            return ['sent' => 0, 'skipped_quiet_hours' => false];
+        }
+
+        $pdo = Database::connection();
+        $todayStart = $now->setTime(0, 0)->format('Y-m-d H:i:s');
+        $sentToday = $pdo->prepare('SELECT 1 FROM push_deliveries WHERE subscription_id = :id AND sent_at >= :start LIMIT 1');
+        $already = $pdo->prepare('SELECT 1 FROM push_deliveries WHERE subscription_id = :id AND event_key = :key');
+        $record = $pdo->prepare('INSERT IGNORE INTO push_deliveries (subscription_id, event_key, sent_at) VALUES (:id, :key, :sent_at)');
+        $hasSubmission = $pdo->prepare('SELECT 1 FROM rsvp_submissions WHERE group_id = :group_id');
+        $guestCount = $pdo->prepare('SELECT COUNT(*) FROM guests WHERE group_id = :group_id');
+
+        $sent = 0;
+        foreach (self::subscriptions('1 = 1') as $subscription) {
+            $sentToday->execute(['id' => $subscription['id'], 'start' => $todayStart]);
+            if ($sentToday->fetchColumn() !== false) {
+                continue;
+            }
+            foreach ($events as $event) {
+                if ($event['audience'] !== $subscription['audience']) {
+                    continue;
+                }
+                $already->execute(['id' => $subscription['id'], 'key' => $event['key']]);
+                if ($already->fetchColumn() !== false) {
+                    continue;
+                }
+                if (($event['only_unanswered'] ?? false) === true) {
+                    $closes = setting_datetime('rsvp_closes_at');
+                    $hasSubmission->execute(['group_id' => (int) $subscription['group_id']]);
+                    if ($subscription['group_id'] === null || $hasSubmission->fetchColumn() !== false || ($closes !== null && $now > $closes)) {
+                        continue;
+                    }
+                }
+
+                $single = false;
+                if ($subscription['group_id'] !== null) {
+                    $guestCount->execute(['group_id' => (int) $subscription['group_id']]);
+                    $single = (int) $guestCount->fetchColumn() === 1;
+                }
+                $delivered = self::deliver($subscription, [
+                    'title' => $event['title'],
+                    'body' => $event['body'][$single ? 1 : 0],
+                    'url' => $event['url'],
+                    'tag' => explode(':', $event['key'])[0],
+                ]);
+                if ($delivered) {
+                    $record->execute(['id' => $subscription['id'], 'key' => $event['key'], 'sent_at' => $now->format('Y-m-d H:i:s')]);
+                    $sent++;
+                    break; // höchstens eine zeitgesteuerte Meldung pro Tag und Abonnement
+                }
+            }
+        }
+        return ['sent' => $sent, 'skipped_quiet_hours' => false];
     }
 }

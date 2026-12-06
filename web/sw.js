@@ -96,3 +96,33 @@ function fetchWithTimeout(request, ms) {
 self.addEventListener('message', (event) => {
   if (event.data === 'clear-pages') event.waitUntil(caches.delete(PAGE_CACHE));
 });
+
+/* Web-Push: Nachricht anzeigen und beim Antippen die passende Seite öffnen. */
+self.addEventListener('push', (event) => {
+  let data = {};
+  try { data = event.data ? event.data.json() : {}; } catch (_) { data = { body: event.data ? event.data.text() : '' }; }
+  const title = data.title || 'Hochzeit';
+  event.waitUntil(self.registration.showNotification(title, {
+    body: data.body || '',
+    icon: '/web-app-manifest-192x192.png',
+    badge: '/favicon-96x96.png',
+    tag: data.tag || undefined,
+    data: { url: data.url || '/' },
+  }));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const target = new URL(event.notification.data?.url || '/', self.location.origin).href;
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const client of windows) {
+      if ('focus' in client) {
+        await client.focus();
+        if ('navigate' in client) { try { await client.navigate(target); } catch (_) { /* andere Herkunft */ } }
+        return;
+      }
+    }
+    await self.clients.openWindow(target);
+  })());
+});
