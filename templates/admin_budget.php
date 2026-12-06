@@ -6,7 +6,6 @@ declare(strict_types=1);
 /** @var array{from:float, to:float, actual:float} $totals */
 ?>
 <section class="page-heading reveal-up">
-    <p class="eyebrow">Brautpaar-Bereich</p>
     <h1>Budget</h1>
     <p>Geschätzte Gesamtkosten von <span data-budget-total-from><?= h(Budget::formatAmount($totals['from'])) ?></span> bis <span data-budget-total-to><?= h(Budget::formatAmount($totals['to'])) ?></span></p>
 </section>

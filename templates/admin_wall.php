@@ -1,5 +1,4 @@
 <section class="page-heading reveal-up">
-    <p class="eyebrow">Endlich geöffnet</p>
     <h1>Eure Pinnwand</h1>
     <p><a class="button button-primary" href="/brautpaar/pinnwand/vollbild">Vollbildansicht starten</a> <a class="button button-secondary" href="/brautpaar/pinnwand.csv">CSV exportieren</a></p>
 </section>

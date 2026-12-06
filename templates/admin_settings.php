@@ -41,7 +41,6 @@ $renderField = static function (array $field) use ($datetimeValue): void {
 };
 ?>
 <section class="page-heading reveal-up">
-    <p class="eyebrow">Brautpaar-Bereich</p>
     <h1>Einstellungen</h1>
     <p>Alle Inhalte der Website lassen sich hier pflegen.</p>
 </section>

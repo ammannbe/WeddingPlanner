@@ -1,5 +1,4 @@
 <section class="page-heading reveal-up">
-    <p class="eyebrow">Brautpaar-Bereich</p>
     <h1>Übersicht</h1>
     <p>Stand <?= h($generatedAt) ?></p>
 </section>

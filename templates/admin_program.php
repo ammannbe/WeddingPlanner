@@ -1,5 +1,4 @@
 <section class="page-heading reveal-up">
-    <p class="eyebrow">Brautpaar-Bereich</p>
     <h1>Programm und Orte</h1>
     <p>Ablauf des Tages mit Zeiten, Orten und Kartenlinks.</p>
 </section>

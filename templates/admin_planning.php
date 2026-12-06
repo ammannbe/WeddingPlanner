@@ -6,7 +6,6 @@ $statuses = Planning::statuses();
 $taskTotal = array_sum(array_map(static fn(array $phase): int => count($phase['tasks']), $phases));
 ?>
 <section class="page-heading reveal-up">
-    <p class="eyebrow">Brautpaar-Bereich</p>
     <h1>Planung</h1>
     <p><?= count($phases) ?> Zeitabschnitt<?= count($phases) === 1 ? '' : 'e' ?> · <?= (int) $taskTotal ?> Aufgabe<?= (int) $taskTotal === 1 ? '' : 'n' ?></p>
 </section>

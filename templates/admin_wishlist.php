@@ -5,7 +5,6 @@ declare(strict_types=1);
 /** @var array<int, array<string, mixed>> $items */
 ?>
 <section class="page-heading reveal-up">
-    <p class="eyebrow">Brautpaar-Bereich</p>
     <h1>Wunschliste</h1>
     <p>Gäste steuern einen Zustupf zu einem Wunsch bei. Änderungen werden automatisch gespeichert.</p>
 </section>

@@ -6,7 +6,6 @@ declare(strict_types=1);
 /** @var array{total:int, packed:int} $counts */
 ?>
 <section class="page-heading reveal-up">
-    <p class="eyebrow">Brautpaar-Bereich</p>
     <h1>Packliste</h1>
     <p><span data-packing-packed><?= (int) $counts['packed'] ?></span> von <span data-packing-total><?= (int) $counts['total'] ?></span> Einträgen gepackt</p>
 </section>

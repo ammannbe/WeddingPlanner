@@ -1,6 +1,5 @@
 <section class="page-heading reveal-up">
-    <p class="eyebrow">Brautpaar-Bereich</p>
-    <h1>Menü vorbereiten</h1>
+    <h1>Hochzeitsmenü vorbereiten</h1>
     <?php if (setting_datetime('menu_release_at') !== null): ?><p>Für Gäste wird alles erst am <?= h(format_event_date(setting_datetime('menu_release_at'), true)) ?> sichtbar.</p><?php endif; ?>
 </section>
 
