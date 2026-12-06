@@ -7,7 +7,7 @@ declare(strict_types=1);
 <section class="page-heading reveal-up">
     <p class="eyebrow">Brautpaar-Bereich</p>
     <h1>Wunschliste</h1>
-    <p>Gäste beteiligen sich mit einem Geldbetrag an einem Wunsch. Änderungen werden automatisch gespeichert.</p>
+    <p>Gäste steuern einen Zustupf zu einem Wunsch bei. Änderungen werden automatisch gespeichert.</p>
 </section>
 
 <section class="settings-form reveal-up" data-wish-list data-repeatable data-repeatable-sortable>
@@ -27,10 +27,6 @@ declare(strict_types=1);
                         <span class="field-label">Titel</span>
                         <input type="text" data-wish-field="title" maxlength="190" value="<?= h($item['title']) ?>" required>
                     </label>
-                    <label class="field wish-limit-field">
-                        <span class="field-label">Maximale Anzahl Beiträge <span class="optional">(leer = unbegrenzt)</span></span>
-                        <input type="number" data-wish-field="reservation_limit" min="1" max="65535" inputmode="numeric" value="<?= $item['reservation_limit'] !== null ? (int) $item['reservation_limit'] : '' ?>">
-                    </label>
                     <label class="field wish-description-field">
                         <span class="field-label">Beschreibung</span>
                         <textarea data-wish-field="description" rows="3" maxlength="2000"><?= h((string) ($item['description'] ?? '')) ?></textarea>
@@ -38,7 +34,7 @@ declare(strict_types=1);
                     <label class="checkbox-row wish-active-field"><input type="checkbox" data-wish-field="active" <?= $item['active'] ? 'checked' : '' ?>><span>Für Gäste sichtbar</span></label>
                     <button class="icon-button wish-delete" type="button" data-wish-delete data-contributions="<?= (int) $item['reservation_count'] ?>" aria-label="Wunsch löschen">×</button>
                 </div>
-                <p class="reservation-capacity"><?= (int) $item['reservation_count'] ?> von <?= $item['reservation_limit'] === null ? '∞' : (int) $item['reservation_limit'] ?> zugesagt<?= $item['reservations'] ? ': ' . h(implode(', ', array_column($item['reservations'], 'display_name'))) : '' ?></p>
+                <p class="reservation-capacity"><?= h(contribution_label((int) $item['person_count'])) ?><?= $item['reservations'] ? ': ' . h(implode(', ', array_column($item['reservations'], 'display_name'))) : '' ?></p>
             </article>
         <?php endforeach; ?>
     </div>
@@ -58,11 +54,10 @@ declare(strict_types=1);
         </div>
         <div class="wish-admin-grid">
             <label class="field wish-title-field"><span class="field-label">Titel</span><input type="text" data-wish-field="title" maxlength="190" value="" required></label>
-            <label class="field wish-limit-field"><span class="field-label">Maximale Anzahl Beiträge <span class="optional">(leer = unbegrenzt)</span></span><input type="number" data-wish-field="reservation_limit" min="1" max="65535" inputmode="numeric" value=""></label>
             <label class="field wish-description-field"><span class="field-label">Beschreibung</span><textarea data-wish-field="description" rows="3" maxlength="2000"></textarea></label>
             <label class="checkbox-row wish-active-field"><input type="checkbox" data-wish-field="active" checked><span>Für Gäste sichtbar</span></label>
             <button class="icon-button wish-delete" type="button" data-wish-delete data-contributions="0" aria-label="Wunsch löschen">×</button>
         </div>
-        <p class="reservation-capacity">0 von ∞ zugesagt</p>
+        <p class="reservation-capacity">Noch kein Beitrag</p>
     </article>
 </template>

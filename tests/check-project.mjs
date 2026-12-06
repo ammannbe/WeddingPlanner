@@ -91,7 +91,6 @@ assert(phpSource.includes('admin_password_hash'), 'Brautpaar-Passwort wird nicht
 assert(index.includes('Security::normalizeLogin'), 'Anmeldename der Haushalte wird nicht normalisiert');
 assert(index.includes('Auth::requireGuest'), 'Gastschutz fehlt');
 assert(index.includes('Auth::requireAdmin'), 'Brautpaar-Schutz fehlt');
-assert(index.includes('reservation_limit'), 'Reservationslimit fehlt');
 assert(index.includes('FOR UPDATE'), 'Reservationslimit ist nicht gegen parallele Buchungen geschützt');
 
 const schema = fs.readFileSync(path.join(root, 'database/schema.sql'), 'utf8');
@@ -118,7 +117,7 @@ assert(appScript.includes('X-Requested-With'), 'AJAX-Formularübermittlung fehlt
 assert(!index.includes('rsvp_accommodation') && !appScript.includes('initAccommodation'), 'Die Zimmerbuchung darf nicht mehr im Code vorkommen');
 assert(!index.includes('final_confirmation'), 'Die Endgültig-Absenden-Checkbox ist entfernt');
 assert(phpSource.includes('photos_download_release_at'), 'Eigenes Zeitfenster für den Fotodownload fehlt');
-assert(schema.includes('reservation_limit SMALLINT UNSIGNED NULL'), 'Optionale Reservationsanzahl fehlt im Schema');
+assert(!schema.includes('reservation_limit'), 'Die maximale Anzahl Beiträge ist entfernt');
 assert(schema.includes('UNIQUE KEY wishlist_item_group_unique (item_id, group_id)'), 'Mehrfachreservationen pro Wunsch fehlen');
 
 const secretPatterns = [/DB_PASSWORD[ \t]*=[ \t]*[^\s#][^\r\n]*/, /COUPLE_PASSWORD_HASH[ \t]*=[ \t]*\$2[^\r\n]*/];

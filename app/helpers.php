@@ -193,6 +193,16 @@ function accommodation_price_rows(): array
     return $rows;
 }
 
+/** Anzeige, wie viele Personen bereits zu einem Wunsch beisteuern. */
+function contribution_label(int $persons): string
+{
+    return match (true) {
+        $persons <= 0 => 'Noch kein Beitrag',
+        $persons === 1 => '1 Person steuert bereits etwas bei',
+        default => $persons . ' Personen steuern bereits etwas bei',
+    };
+}
+
 /** Inline-SVG-Icon (24x24, Linienstil, Farbe über currentColor) für die Kacheln der Gästeseiten. */
 function icon(string $name): string
 {

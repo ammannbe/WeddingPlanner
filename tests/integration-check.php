@@ -38,7 +38,7 @@ try {
         $statement->execute(['submission_id' => $submissionId, 'guest_id' => $guestId]);
     }
 
-    $pdo->exec("INSERT INTO wishlist_items (title, reservation_limit) VALUES ('Integration Test', 2)");
+    $pdo->exec("INSERT INTO wishlist_items (title) VALUES ('Integration Test')");
     $itemId = (int) $pdo->lastInsertId();
     $statement = $pdo->prepare('INSERT INTO wishlist_reservations (item_id, group_id) VALUES (:item_id, :group_id)');
     $statement->execute(['item_id' => $itemId, 'group_id' => $groupId]);
@@ -66,7 +66,6 @@ try {
         'group' => (int) $pdo->query('SELECT COUNT(*) FROM guest_groups WHERE id = ' . $groupId)->fetchColumn(),
         'rsvp' => (int) $pdo->query('SELECT COUNT(*) FROM rsvp_answers WHERE submission_id = ' . $submissionId)->fetchColumn() === 3 ? 1 : 0,
         'reservations' => (int) $pdo->query('SELECT COUNT(*) FROM wishlist_reservations WHERE item_id = ' . $itemId)->fetchColumn() === 2 ? 1 : 0,
-        'reservation_limit' => (int) $pdo->query('SELECT reservation_limit FROM wishlist_items WHERE id = ' . $itemId)->fetchColumn() === 2 ? 1 : 0,
         'duplicate_blocked' => $duplicateBlocked ? 1 : 0,
         'wall' => (int) $pdo->query('SELECT COUNT(*) FROM wall_messages WHERE group_id = ' . $groupId)->fetchColumn(),
     ];

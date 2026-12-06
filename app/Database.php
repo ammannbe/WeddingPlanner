@@ -51,7 +51,6 @@ final class Database
         $check = self::connection()->prepare('SELECT version FROM schema_migrations WHERE version = :version');
         $check->execute(['version' => $version]);
         if ($check->fetchColumn() !== false) {
-            self::migrateWishlistCapacity();
             self::migrateAdminPassword();
             self::dropPrivacyPurge();
             self::migrateGuestChildFlag();
@@ -73,7 +72,6 @@ final class Database
                 self::connection()->exec($statement);
             }
         }
-        self::migrateWishlistCapacity();
         $insert = self::connection()->prepare('INSERT IGNORE INTO schema_migrations (version) VALUES (:version)');
         $insert->execute(['version' => $version]);
         self::migrateAdminPassword();
@@ -417,59 +415,6 @@ final class Database
             $seed->execute(['setting_key' => Settings::PASSWORD_KEY, 'setting_value' => $legacyHash]);
         }
 
-        $insert = $pdo->prepare('INSERT IGNORE INTO schema_migrations (version) VALUES (:version)');
-        $insert->execute(['version' => $migrationVersion]);
-    }
-
-    private static function migrateWishlistCapacity(): void
-    {
-        $pdo = self::connection();
-        $migrationVersion = hash('sha256', 'wishlist-capacity-v1');
-        $migrationCheck = $pdo->prepare('SELECT version FROM schema_migrations WHERE version = :version');
-        $migrationCheck->execute(['version' => $migrationVersion]);
-        if ($migrationCheck->fetchColumn() !== false) {
-            return;
-        }
-
-        $column = $pdo->query(
-            "SELECT COUNT(*) FROM information_schema.COLUMNS
-             WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'wishlist_items'
-             AND COLUMN_NAME = 'reservation_limit'"
-        );
-        if ((int) $column->fetchColumn() === 0) {
-            $pdo->exec(
-                'ALTER TABLE wishlist_items
-                 ADD COLUMN reservation_limit SMALLINT UNSIGNED NULL AFTER description'
-            );
-        }
-
-        $indexes = $pdo->query(
-            "SELECT INDEX_NAME, GROUP_CONCAT(COLUMN_NAME ORDER BY SEQ_IN_INDEX) AS columns_list
-             FROM information_schema.STATISTICS
-             WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'wishlist_reservations' AND NON_UNIQUE = 0
-             GROUP BY INDEX_NAME"
-        )->fetchAll();
-        $hasCompositeIndex = false;
-        $singleItemIndexes = [];
-        foreach ($indexes as $index) {
-            if ($index['columns_list'] === 'item_id,group_id') {
-                $hasCompositeIndex = true;
-                continue;
-            }
-            if ($index['columns_list'] === 'item_id') {
-                $singleItemIndexes[] = (string) $index['INDEX_NAME'];
-            }
-        }
-        if (!$hasCompositeIndex) {
-            $pdo->exec(
-                'ALTER TABLE wishlist_reservations
-                 ADD UNIQUE KEY wishlist_item_group_unique (item_id, group_id)'
-            );
-        }
-        foreach ($singleItemIndexes as $singleItemIndex) {
-            $indexName = str_replace('`', '``', $singleItemIndex);
-            $pdo->exec(sprintf('ALTER TABLE wishlist_reservations DROP INDEX `%s`', $indexName));
-        }
         $insert = $pdo->prepare('INSERT IGNORE INTO schema_migrations (version) VALUES (:version)');
         $insert->execute(['version' => $migrationVersion]);
     }

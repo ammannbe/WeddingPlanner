@@ -190,7 +190,9 @@ try {
         $group = Auth::requireGuest();
         $statement = Database::connection()->prepare(
             'SELECT wi.*,
-                (SELECT COUNT(*) FROM wishlist_reservations wr WHERE wr.item_id = wi.id) AS reservation_count,
+                (SELECT COUNT(*) FROM wishlist_reservations wr
+                 JOIN guests g ON g.group_id = wr.group_id
+                 WHERE wr.item_id = wi.id) AS person_count,
                 (SELECT wr.id FROM wishlist_reservations wr
                  WHERE wr.item_id = wi.id AND wr.group_id = :group_id LIMIT 1) AS reservation_id
              FROM wishlist_items wi
@@ -219,7 +221,7 @@ try {
         try {
             $pdo->beginTransaction();
             $check = $pdo->prepare(
-                'SELECT id, reservation_limit FROM wishlist_items
+                'SELECT id FROM wishlist_items
                  WHERE id = :id AND active = 1 FOR UPDATE'
             );
             $check->execute(['id' => $itemId]);
@@ -237,16 +239,6 @@ try {
             if ($existing->fetchColumn() !== false) {
                 $pdo->rollBack();
                 flash('error', you('Ihr habt für diesen Wunsch bereits einen Beitrag zugesagt.', 'Du hast für diesen Wunsch bereits einen Beitrag zugesagt.'));
-                redirect('/wunschliste');
-            }
-
-            $count = $pdo->prepare('SELECT COUNT(*) FROM wishlist_reservations WHERE item_id = :item_id');
-            $count->execute(['item_id' => $itemId]);
-            $reservationCount = (int) $count->fetchColumn();
-            $reservationLimit = $item['reservation_limit'] !== null ? (int) $item['reservation_limit'] : null;
-            if ($reservationLimit !== null && $reservationCount >= $reservationLimit) {
-                $pdo->rollBack();
-                flash('error', 'Für diesen Wunsch sind bereits alle Beiträge zugesagt.');
                 redirect('/wunschliste');
             }
 
@@ -277,7 +269,7 @@ try {
             'DELETE FROM wishlist_reservations WHERE item_id = :item_id AND group_id = :group_id'
         );
         $delete->execute(['item_id' => (int) $itemId, 'group_id' => (int) $group['id']]);
-        flash('success', 'Die Zusage wurde zurückgenommen.');
+        flash('success', 'Der Beitrag wurde zurückgenommen.');
         redirect('/wunschliste');
     }
 
@@ -1414,7 +1406,10 @@ try {
         Auth::requireAdmin();
         $items = Database::connection()->query(
             'SELECT wi.*,
-                (SELECT COUNT(*) FROM wishlist_reservations wr WHERE wr.item_id = wi.id) AS reservation_count
+                (SELECT COUNT(*) FROM wishlist_reservations wr WHERE wr.item_id = wi.id) AS reservation_count,
+                (SELECT COUNT(*) FROM wishlist_reservations wr
+                 JOIN guests g ON g.group_id = wr.group_id
+                 WHERE wr.item_id = wi.id) AS person_count
              FROM wishlist_items wi
              ORDER BY wi.sort_order, wi.id'
         )->fetchAll();
@@ -1454,9 +1449,6 @@ try {
         header('Content-Type: application/json; charset=utf-8');
         $pdo = Database::connection();
         $itemId = (int) filter_var($_POST['item_id'] ?? 0, FILTER_VALIDATE_INT);
-        $count = $pdo->prepare('SELECT COUNT(*) FROM wishlist_reservations WHERE item_id = :id');
-        $count->execute(['id' => $itemId]);
-        $contributions = (int) $count->fetchColumn();
         $exists = $pdo->prepare('SELECT COUNT(*) FROM wishlist_items WHERE id = :id');
         $exists->execute(['id' => $itemId]);
         if ($itemId <= 0 || (int) $exists->fetchColumn() === 0) {
@@ -1467,28 +1459,18 @@ try {
 
         $title = trim((string) ($_POST['title'] ?? ''));
         $description = trim((string) ($_POST['description'] ?? ''));
-        $limitInput = trim((string) ($_POST['reservation_limit'] ?? ''));
-        $limit = $limitInput === '' ? null : filter_var($limitInput, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 65535]]);
         $active = ($_POST['active'] ?? '1') === '0' ? 0 : 1;
-        if ($title === '' || text_length($title) > 190 || text_length($description) > 2000 || ($limitInput !== '' && $limit === false)) {
+        if ($title === '' || text_length($title) > 190 || text_length($description) > 2000) {
             http_response_code(422);
-            echo json_encode(['error' => 'Bitte Titel, Beschreibung und die maximale Anzahl prüfen.']);
-            exit;
-        }
-        if ($limit !== null && $limit < $contributions) {
-            http_response_code(422);
-            echo json_encode(['error' => sprintf('Es sind bereits %d Beiträge zugesagt, die Anzahl darf nicht kleiner sein.', $contributions)]);
+            echo json_encode(['error' => 'Bitte Titel und Beschreibung prüfen.']);
             exit;
         }
         $update = $pdo->prepare(
-            'UPDATE wishlist_items
-             SET title = :title, description = :description, reservation_limit = :reservation_limit, active = :active
-             WHERE id = :id'
+            'UPDATE wishlist_items SET title = :title, description = :description, active = :active WHERE id = :id'
         );
         $update->execute([
             'title' => $title,
             'description' => $description === '' ? null : $description,
-            'reservation_limit' => $limit,
             'active' => $active,
             'id' => $itemId,
         ]);
