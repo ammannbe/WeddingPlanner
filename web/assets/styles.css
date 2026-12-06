@@ -116,6 +116,7 @@ img { max-width: 100%; height: auto; }
 h1, h2, h3, p { overflow-wrap: anywhere; }
 h1, h2, h3 { font-family: var(--serif); font-weight: 400; line-height: 1.12; }
 h1 { font-size: clamp(2.7rem, 7vw, 5.8rem); margin: 0 0 1rem; }
+body:not(.admin-context) h1 { font-family: var(--script); font-weight: 400; line-height: 1.2; letter-spacing: 0; }
 h2 { font-size: clamp(1.45rem, 3vw, 2rem); }
 
 .sr-only, .skip-link:not(:focus) {
@@ -143,6 +144,7 @@ h2 { font-size: clamp(1.45rem, 3vw, 2rem); }
 }
 .wordmark { display: flex; align-items: center; gap: .28rem; text-decoration: none; font: 1.42rem var(--serif); letter-spacing: .08em; }
 .wordmark i { color: var(--gold); font: 2rem var(--script); }
+.wordmark span { font: 2rem/1 var(--script); letter-spacing: 0; }
 .site-nav { display: flex; align-items: center; gap: clamp(.6rem, 1.6vw, 1.5rem); font-size: .88rem; }
 .site-nav > a, .link-button { border: 0; padding: .3rem 0; color: var(--ink); background: transparent; text-decoration: none; cursor: pointer; }
 .site-nav > a:hover, .site-nav > a:focus-visible, .link-button:hover { color: var(--gold); }
@@ -209,8 +211,8 @@ h2 { font-size: clamp(1.45rem, 3vw, 2rem); }
 .watercolor-frame::after { right: 0; background: url('/assets/watercolor-right.svg') right center/100% 100% no-repeat; }
 .landing-inner { position: relative; z-index: 1; width: min(720px, 100%); text-align: center; }
 .eyebrow { margin: 0 0 .7rem; color: var(--ink-soft); font-size: .72rem; font-weight: 700; letter-spacing: .24em; text-transform: uppercase; }
-.landing h1 { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: .35em; margin: .2rem 0; font-size: clamp(2.4rem, 7vw, 5.2rem); letter-spacing: .02em; text-transform: uppercase; }
-.landing h1 b { color: var(--gold); font: 1.15em var(--script); text-transform: none; }
+.landing h1 { display: flex; flex-direction: column; align-items: center; gap: 0; margin: 0 0 1.4rem; font-size: clamp(2.3rem, 5.4vw, 3.8rem); line-height: 1.1; }
+.landing h1 b { margin: -.1em 0; color: var(--gold); font: 400 .8em/1 var(--script); }
 .wedding-date { margin: 1.8rem 0 2.4rem; font: 1.25rem var(--serif); letter-spacing: .14em; text-transform: uppercase; }
 .countdown { display: grid; grid-template-columns: repeat(4, 1fr); gap: clamp(.45rem, 2vw, 1.3rem); margin: 0 auto 2.3rem; }
 .countdown div { padding: 1rem .5rem; border: 1px solid rgba(94, 70, 54, .14); border-radius: 18px; background: rgba(255, 253, 250, .68); box-shadow: 0 8px 30px rgba(77, 57, 42, .06); }
@@ -354,6 +356,7 @@ input:focus, textarea:focus { border-color: var(--gold); box-shadow: 0 0 0 3px r
 .flash { position: relative; z-index: 20; max-width: 850px; margin: 0 auto 1.2rem; padding: 1rem 1.2rem; border-radius: 14px; text-align: center; }
 .flash-error { color: #723a34; background: #f4dfdb; }
 .flash-success { color: #365640; background: #dcebdd; }
+.public-main .flash { position: fixed; z-index: 50; top: 1rem; left: 50%; width: min(560px, calc(100% - 1.4rem)); max-width: none; margin: 0; transform: translateX(-50%); box-shadow: 0 10px 30px rgba(77, 57, 42, .18); }
 .stats-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: .8rem; margin-bottom: 2rem; }
 .stats-grid article { padding: 1.2rem .8rem; border-radius: 18px; background: rgba(255, 253, 250, .82); text-align: center; box-shadow: 0 8px 24px rgba(77, 57, 42, .06); }
 .stats-grid strong { display: block; font: 2.3rem var(--serif); }
@@ -576,8 +579,6 @@ th { background: var(--paper-deep); font-size: .7rem; letter-spacing: .08em; tex
   .public-main { width: 100%; min-height: 100svh; padding: 0; }
   .landing, .admin-login { padding: 2rem .7rem; }
   .watercolor-frame::before, .watercolor-frame::after { width: 55vw; opacity: .55; }
-  .landing h1 { flex-direction: column; gap: 0; }
-  .landing h1 b { margin: -.18em 0; }
   .countdown { gap: .35rem; }
   .countdown div { padding: .75rem .2rem; border-radius: 13px; }
   .countdown span { font-size: .5rem; letter-spacing: .04em; }

@@ -29,6 +29,9 @@ try {
     if ($path === '/login' && request_method() === 'POST') {
         require_post();
         $name = trim((string) ($_POST['name'] ?? ''));
+        if ($name !== '' && is_couple_login($name)) {
+            redirect('/brautpaar');
+        }
         if ($name === '' || text_length($name) > 190 || !Auth::loginGuest($name)) {
             flash('error', 'Die Anmeldung war nicht möglich. Bitte prüft die Bezeichnung auf eurer Einladung.');
             redirect('/');

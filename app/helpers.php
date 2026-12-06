@@ -140,6 +140,40 @@ function format_event_date(?DateTimeImmutable $dateTime, bool $withTime = false)
     return $withTime ? $formatted . ', ' . $dateTime->format('H:i') . ' Uhr' : $formatted;
 }
 
+/**
+ * Erkennt, ob im Gast-Login der Name des Brautpaars eingegeben wurde (beide Namen, in beliebiger
+ * Reihenfolge, oder ein einzelner vollständiger Name). Wer so landet, wird zum Brautpaar-Login geleitet.
+ */
+function is_couple_login(string $input): bool
+{
+    $names = [];
+    foreach (['partner_one', 'partner_two'] as $key) {
+        $name = Security::normalizeLogin((string) setting($key, ''));
+        if ($name === '') {
+            return false;
+        }
+        $names[] = $name;
+    }
+
+    $canonical = static function (string $value): string {
+        $value = Security::normalizeLogin($value);
+        $value = preg_replace('/\s*(?:&|\+)\s*|\s+(?:und|and|u\.)\s+/u', ' & ', $value) ?? $value;
+        return trim($value);
+    };
+
+    $first = static fn (string $name): string => explode(' ', $name, 2)[0];
+    $candidates = [$names[0], $names[1]];
+    foreach ([[0, 1], [1, 0]] as [$x, $y]) {
+        // Full names, first names only, and "first & first surname" (shared surname) and the mixed forms.
+        $candidates[] = $names[$x] . ' & ' . $names[$y];
+        $candidates[] = $first($names[$x]) . ' & ' . $first($names[$y]);
+        $candidates[] = $first($names[$x]) . ' & ' . $names[$y];
+        $candidates[] = $names[$x] . ' & ' . $first($names[$y]);
+    }
+
+    return in_array($canonical($input), array_map($canonical, $candidates), true);
+}
+
 function partner_initial(string $settingKey): string
 {
     $name = trim((string) setting($settingKey, ''));

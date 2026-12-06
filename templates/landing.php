@@ -1,6 +1,5 @@
 <section class="landing watercolor-frame">
     <div class="landing-inner reveal-up">
-        <p class="eyebrow">Wir heiraten</p>
         <h1><span><?= h(setting('partner_one', '')) ?></span><b>&amp;</b><span><?= h(setting('partner_two', '')) ?></span></h1>
         <?php if ($weddingAt !== null): ?><p class="wedding-date"><?= h(format_event_date($weddingAt)) ?></p><?php endif; ?>
 
@@ -13,16 +12,14 @@
             </div>
         <?php endif; ?>
 
-        <form class="login-card" action="/login" method="post" autocomplete="off">
+        <form class="login-card" action="/login" method="post">
             <input type="hidden" name="_csrf" value="<?= h(Csrf::token()) ?>">
-            <label for="guest-name">Willkommen – wie lautet der Name auf eurer Einladung?</label>
+            <label for="guest-name">Exakter Name(n) gemäss Umschlag der Einladung</label>
             <div class="input-action">
-                <input id="guest-name" name="name" type="text" maxlength="190" required autocomplete="name" placeholder="Name auf der Einladung">
+                <input id="guest-name" name="name" type="text" maxlength="190" required autocomplete="username" autocapitalize="words" spellcheck="false" placeholder="Bspw. Anna &amp; Ben Beispiel">
                 <button type="submit" class="button button-primary">Eintreten</button>
             </div>
-            <p class="form-hint">Bitte die Paar- oder Haushaltsbezeichnung wie auf der Einladung eingeben.</p>
         </form>
 
-        <a class="couple-link" href="/brautpaar">Brautpaar-Bereich</a>
     </div>
 </section>
