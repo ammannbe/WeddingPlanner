@@ -47,6 +47,14 @@ final class Env
         }
     }
 
+    /** Überschreibt Werte zur Laufzeit (nur für Tests und Skripte; die .env bleibt unverändert). */
+    public static function override(array $values): void
+    {
+        foreach ($values as $key => $value) {
+            self::$values[(string) $key] = (string) $value;
+        }
+    }
+
     public static function get(string $key, ?string $default = null): ?string
     {
         return self::$values[$key] ?? $default;
