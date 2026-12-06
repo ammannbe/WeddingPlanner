@@ -5,7 +5,7 @@
 
 <?php if ($alreadySubmitted): ?>
     <section class="status-page watercolor-card reveal-up">
-        <span class="status-mark">♡</span>
+        <span class="status-mark"><?= icon('pencil') ?></span>
         <h2><?= h(you('Eure Nachricht wartet auf uns.', 'Deine Nachricht wartet auf uns.')) ?></h2>
         <p>Sie bleibt bis zur Hochzeit verborgen – <?= h(you('auch für euch.', 'auch für dich.')) ?></p>
         <a class="button button-secondary" href="/willkommen">Zur Übersicht</a>

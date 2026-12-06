@@ -5,7 +5,7 @@
 
 <?php if (!$isReleased): ?>
     <section class="locked-card watercolor-card reveal-up">
-        <span class="lock-icon">✦</span>
+        <span class="lock-icon"><?= icon('cutlery') ?></span>
         <?php if (setting_datetime('menu_release_at') !== null): ?><h2>Das Menü wird am <?= h(format_event_date(setting_datetime('menu_release_at'), true)) ?> enthüllt.</h2><?php endif; ?>
         <p>Am Hochzeitstag lüften wir hier das kulinarische Geheimnis.</p>
     </section>

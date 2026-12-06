@@ -675,3 +675,9 @@ th { background: var(--paper-deep); font-size: .7rem; letter-spacing: .08em; tex
 .contact-links a:hover { color: var(--gold-text); }
 
 .submit-panel .notice-inline { margin: 0 0 1rem; padding: .85rem 1rem; color: var(--ink); background: rgba(255, 253, 250, .75); font-size: .95rem; }
+
+/* Icons auf den Seiten: gleiche Linien-Icons wie auf der Übersicht */
+.status-mark, .lock-icon { margin-bottom: .8rem; line-height: 0; }
+.status-mark .icon, .lock-icon .icon { display: block; width: 56px; height: 56px; margin: 0 auto; }
+.action-card .card-icon { display: block; line-height: 0; }
+.action-card .card-icon .icon { width: 34px; height: 34px; }

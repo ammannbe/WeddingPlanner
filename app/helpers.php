@@ -211,6 +211,8 @@ function icon(string $name): string
         'check' => '<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.5"/>',
         'gift' => '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M4.5 12v8a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-8M12 8v13"/><path d="M12 8c-1.4-3.2-5-3.6-5-1.3 0 1.6 2 1.3 5 1.3zm0 0c1.4-3.2 5-3.6 5-1.3 0 1.6-2 1.3-5 1.3z"/>',
         'pencil' => '<path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19l-4 1z"/><path d="M14.5 6.5l3 3"/>',
+        'upload' => '<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>',
+        'download' => '<path d="M12 4v12M7 11l5 5 5-5M4 20h16"/>',
         'camera' => '<path d="M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/>',
         'cutlery' => '<path d="M5 3v5a2 2 0 0 0 4 0V3M7 3v18"/><path d="M16 21V3c2.6 1.2 4 4.2 4 8h-4"/>',
     ];

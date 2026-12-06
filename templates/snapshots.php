@@ -20,7 +20,7 @@ $laterDownload = !empty($photos['download_url']) && $downloadWindow !== 'open' &
 
 <?php if ($uploadWindow === $downloadWindow && $uploadWindow !== 'open'): ?>
     <section class="locked-card watercolor-card reveal-up">
-        <span class="lock-icon">◇</span>
+        <span class="lock-icon"><?= icon('camera') ?></span>
         <?php if ($uploadWindow === 'expired'): ?>
             <h2>Danke fürs Teilen!</h2>
             <p>Das Album ist inzwischen geschlossen.</p>
@@ -32,7 +32,7 @@ $laterDownload = !empty($photos['download_url']) && $downloadWindow !== 'open' &
 <?php else: ?>
     <section class="photo-actions reveal-group">
         <article class="action-card<?= $uploadWindow === 'open' ? '' : ' is-muted' ?>">
-            <span class="card-icon">↑</span>
+            <span class="card-icon"><?= icon('upload') ?></span>
             <h2>Fotos hochladen</h2>
             <?php if ($uploadWindow === 'open'): ?>
                 <p>Direkt vom Handy in unser gemeinsames Album. <?= h($windowNote('open', 'photos_release_at', 'photos_release_end_at')) ?><?= $laterDownload ? ' Die Bilder können später heruntergeladen werden.' : '' ?></p>
@@ -44,7 +44,7 @@ $laterDownload = !empty($photos['download_url']) && $downloadWindow !== 'open' &
             <?php endif; ?>
         </article>
         <article class="action-card<?= $downloadWindow === 'open' ? '' : ' is-muted' ?>">
-            <span class="card-icon">↓</span>
+            <span class="card-icon"><?= icon('download') ?></span>
             <h2>Fotos herunterladen</h2>
             <?php if ($downloadWindow === 'open'): ?>
                 <p>Alle geteilten Schnappschüsse an einem Ort. <?= h($windowNote('open', 'photos_download_release_at', 'photos_download_release_end_at')) ?></p>
