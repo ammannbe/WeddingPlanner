@@ -195,6 +195,7 @@ try {
             }
             throw $exception;
         }
+        Notifications::onRsvpSubmitted($group, $answers);
         flash('success', you('Eure Antwort wurde sicher gespeichert.', 'Deine Antwort wurde sicher gespeichert.'));
         redirect('/anmeldung');
     }

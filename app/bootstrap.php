@@ -13,6 +13,8 @@ require APP_ROOT . '/app/Settings.php';
 require APP_ROOT . '/app/Planning.php';
 require APP_ROOT . '/app/Packing.php';
 require APP_ROOT . '/app/Budget.php';
+require APP_ROOT . '/app/Mailer.php';
+require APP_ROOT . '/app/Notifications.php';
 require APP_ROOT . '/app/QrCode.php';
 require APP_ROOT . '/app/SwissQrBill.php';
 require APP_ROOT . '/app/helpers.php';
