@@ -15,7 +15,8 @@ final class Auth
         $statement = Database::connection()->prepare(
             'SELECT gg.id, gg.display_name,
                     EXISTS (SELECT 1 FROM guests g
-                            WHERE g.group_id = gg.id AND (g.is_toastmaster = 1 OR g.is_witness = 1)) AS is_privileged
+                            WHERE g.group_id = gg.id AND (g.is_toastmaster = 1 OR g.is_witness = 1)) AS is_privileged,
+                    (SELECT COUNT(*) FROM guests gc WHERE gc.group_id = gg.id) AS guest_count
              FROM guest_groups gg WHERE gg.id = :id AND gg.active = 1'
         );
         $statement->execute(['id' => (int) $groupId]);
@@ -93,7 +94,7 @@ final class Auth
     {
         $group = self::guestGroup();
         if ($group === null) {
-            flash('error', 'Bitte melden Sie sich zuerst an.');
+            flash('error', 'Bitte zuerst anmelden.');
             redirect('/');
         }
         return $group;

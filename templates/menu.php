@@ -1,5 +1,5 @@
 <section class="page-heading reveal-up">
-    <p class="eyebrow">Lasst euch überraschen</p>
+    <p class="eyebrow"><?= h(you('Lasst euch überraschen', 'Lass dich überraschen')) ?></p>
     <h1>Das Hochzeitsmenü</h1>
 </section>
 

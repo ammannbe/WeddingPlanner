@@ -1,7 +1,7 @@
 <section class="page-hero reveal-up">
-    <p class="eyebrow">Schön, seid ihr dabei</p>
+    <p class="eyebrow"><?= h(you('Schön, seid ihr dabei', 'Schön, bist du dabei')) ?></p>
     <h1><span class="script-accent"><?= join('<br>&<br>', array_map(fn ($v) => h(trim($v)), explode('&', $group['display_name']))) ?></span></h1>
-    <p>Hier findet ihr alles Wichtige für unseren gemeinsamen Tag.</p>
+    <p><?= h(you('Hier findet ihr alles Wichtige für unseren gemeinsamen Tag.', 'Hier findest du alles Wichtige für unseren gemeinsamen Tag.')) ?></p>
 </section>
 
 <section class="card-grid reveal-group" aria-label="Bereiche der Hochzeitswebsite">

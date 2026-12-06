@@ -33,7 +33,7 @@ try {
             redirect('/brautpaar');
         }
         if ($name === '' || text_length($name) > 190 || !Auth::loginGuest($name)) {
-            flash('error', 'Die Anmeldung war nicht möglich. Bitte prüft die Bezeichnung auf eurer Einladung.');
+            flash('error', 'Die Anmeldung war nicht möglich. Bitte den Namen genau so eingeben, wie er auf dem Umschlag der Einladung steht.');
             redirect('/');
         }
         redirect('/willkommen');
@@ -126,7 +126,7 @@ try {
         $expectedGuests = $guestStatement->fetchAll();
         $inputGuests = $_POST['guests'] ?? [];
         if (!is_array($inputGuests) || count($inputGuests) !== count($expectedGuests)) {
-            flash('error', 'Die Anmeldung ist unvollständig. Bitte prüft alle Personen.');
+            flash('error', you('Die Anmeldung ist unvollständig. Bitte prüft alle Personen.', 'Die Anmeldung ist unvollständig. Bitte prüfe deine Angaben.'));
             redirect('/anmeldung');
         }
 
@@ -134,12 +134,12 @@ try {
         foreach ($expectedGuests as $index => $expectedGuest) {
             $input = $inputGuests[$index] ?? null;
             if (!is_array($input) || (int) ($input['id'] ?? 0) !== (int) $expectedGuest['id']) {
-                flash('error', 'Die Personenzuordnung ist ungültig. Bitte ladet die Seite neu.');
+                flash('error', 'Die Personenzuordnung ist ungültig. Bitte die Seite neu laden.');
                 redirect('/anmeldung');
             }
             $attendance = (string) ($input['attendance'] ?? '');
             if (!in_array($attendance, ['yes', 'no'], true)) {
-                flash('error', 'Bitte gebt für jede Person eine Zu- oder Absage an.');
+                flash('error', you('Bitte gebt für jede Person eine Zu- oder Absage an.', 'Bitte gib eine Zu- oder Absage an.'));
                 redirect('/anmeldung');
             }
             $menuChoice = $attendance === 'yes' ? (string) ($input['menu_choice'] ?? 'vegetarian') : null;
@@ -252,7 +252,7 @@ try {
             }
             throw $exception;
         }
-        flash('success', 'Eure Antwort wurde sicher gespeichert.');
+        flash('success', you('Eure Antwort wurde sicher gespeichert.', 'Deine Antwort wurde sicher gespeichert.'));
         redirect('/anmeldung');
     }
 
@@ -306,7 +306,7 @@ try {
             $existing->execute(['item_id' => $itemId, 'group_id' => (int) $group['id']]);
             if ($existing->fetchColumn() !== false) {
                 $pdo->rollBack();
-                flash('error', 'Ihr habt diesen Wunsch bereits reserviert.');
+                flash('error', you('Ihr habt diesen Wunsch bereits reserviert.', 'Du hast diesen Wunsch bereits reserviert.'));
                 redirect('/wunschliste');
             }
 
@@ -325,13 +325,13 @@ try {
             );
             $insert->execute(['item_id' => $itemId, 'group_id' => (int) $group['id']]);
             $pdo->commit();
-            flash('success', 'Der Wunsch ist für euch reserviert. Vielen Dank!');
+            flash('success', you('Der Wunsch ist für euch reserviert. Vielen Dank!', 'Der Wunsch ist für dich reserviert. Vielen Dank!'));
         } catch (PDOException $exception) {
             if ($pdo->inTransaction()) {
                 $pdo->rollBack();
             }
             if ((string) $exception->getCode() === '23000') {
-                flash('error', 'Ihr habt diesen Wunsch bereits reserviert.');
+                flash('error', you('Ihr habt diesen Wunsch bereits reserviert.', 'Du hast diesen Wunsch bereits reserviert.'));
             } else {
                 throw $exception;
             }
@@ -387,7 +387,7 @@ try {
                 'INSERT INTO wall_messages (group_id, message) VALUES (:group_id, :message)'
             );
             $insert->execute(['group_id' => (int) $group['id'], 'message' => $message]);
-            flash('success', 'Eure Nachricht wurde versiegelt.');
+            flash('success', you('Eure Nachricht wurde versiegelt.', 'Deine Nachricht wurde versiegelt.'));
         } catch (PDOException $exception) {
             if ((string) $exception->getCode() !== '23000') {
                 throw $exception;
@@ -1709,7 +1709,7 @@ try {
         $status = 500;
         http_response_code(500);
     }
-    $message = $status === 419 ? 'Bitte ladet die Seite neu und versucht es nochmals.' : 'Bitte versucht es später nochmals.';
+    $message = $status === 419 ? 'Bitte die Seite neu laden und es nochmals versuchen.' : 'Bitte später nochmals versuchen.';
     if (function_exists('is_fetch_request') && is_fetch_request()) {
         header('Content-Type: application/json; charset=utf-8');
         echo json_encode(['error' => $message]);

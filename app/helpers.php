@@ -174,6 +174,23 @@ function is_couple_login(string $input): bool
     return in_array($canonical($input), array_map($canonical, $candidates), true);
 }
 
+/** True, wenn die angemeldete Gästegruppe nur aus einer Person besteht (Ansprache «du» statt «ihr»). */
+function guest_is_single(): bool
+{
+    static $single = null;
+    $single ??= (static function (): bool {
+        $group = Auth::guestGroup();
+        return $group !== null && (int) ($group['guest_count'] ?? 0) === 1;
+    })();
+    return $single;
+}
+
+/** Wählt die Formulierung nach Ansprache: Mehrzahl («ihr») oder Einzahl («du»). */
+function you(string $plural, string $singular): string
+{
+    return guest_is_single() ? $singular : $plural;
+}
+
 function partner_initial(string $settingKey): string
 {
     $name = trim((string) setting($settingKey, ''));

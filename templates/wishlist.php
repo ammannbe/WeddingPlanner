@@ -1,7 +1,7 @@
 <section class="page-heading reveal-up">
     <p class="eyebrow">Von Herzen</p>
     <h1>Wunschliste</h1>
-    <p>Das grösste Geschenk ist, diesen Tag mit euch zu feiern. Wer uns darüber hinaus eine Freude machen möchte, findet hier ein paar Ideen.</p>
+    <p>Das grösste Geschenk ist, <?= h(you('diesen Tag mit euch zu feiern.', 'diesen Tag mit dir zu feiern.')) ?> Wer uns darüber hinaus eine Freude machen möchte, findet hier ein paar Ideen.</p>
 </section>
 
 <section class="wishlist-grid reveal-group">
@@ -24,7 +24,7 @@
                 <?php endif; ?>
             </div>
             <?php if ($reservedByThisGroup): ?>
-                <p class="reservation-label">Von euch reserviert</p>
+                <p class="reservation-label"><?= h(you('Von euch reserviert', 'Von dir reserviert')) ?></p>
                 <form class="wish-action" action="/wunschliste/freigeben" method="post">
                     <input type="hidden" name="_csrf" value="<?= h(Csrf::token()) ?>">
                     <input type="hidden" name="item_id" value="<?= (int) $item['id'] ?>">

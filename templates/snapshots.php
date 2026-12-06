@@ -12,9 +12,9 @@ $windowNote = static function (string $state, string $startKey, string $endKey):
 };
 ?>
 <section class="page-heading reveal-up">
-    <p class="eyebrow">Eure Perspektive</p>
+    <p class="eyebrow"><?= h(you('Eure Perspektive', 'Deine Perspektive')) ?></p>
     <h1>Schnappschüsse</h1>
-    <p>Wenn der Fotograf Feierabend hat, seid ihr dran. Teilt eure liebsten, lustigsten und unerwartetsten Momente mit uns.</p>
+    <p><?= h(you('Wenn der Fotograf Feierabend hat, seid ihr dran. Teilt eure liebsten, lustigsten und unerwartetsten Momente mit uns.', 'Wenn der Fotograf Feierabend hat, bist du dran. Teile deine liebsten, lustigsten und unerwartetsten Momente mit uns.')) ?></p>
 </section>
 
 <?php if ($uploadWindow !== 'open' && $downloadWindow !== 'open'): ?>
@@ -22,7 +22,7 @@ $windowNote = static function (string $state, string $startKey, string $endKey):
         <span class="lock-icon">◇</span>
         <?php if ($uploadWindow === 'expired' && $downloadWindow === 'expired'): ?>
             <h2>Danke fürs Teilen!</h2>
-            <p>Das Album ist inzwischen geschlossen. Meldet euch bei uns, falls ihr die Bilder noch braucht.</p>
+            <p>Das Album ist inzwischen geschlossen. <?= h(you('Meldet euch bei uns, falls ihr die Bilder noch braucht.', 'Melde dich bei uns, falls du die Bilder noch brauchst.')) ?></p>
         <?php else: ?>
             <?php if (setting_datetime('photos_release_at') !== null): ?><h2>Ab <?= h(format_event_date(setting_datetime('photos_release_at'), true)) ?></h2><?php endif; ?>
             <p>Upload und Download werden pünktlich zum Start unserer Hochzeit freigeschaltet.</p>
@@ -37,7 +37,7 @@ $windowNote = static function (string $state, string $startKey, string $endKey):
                 <p>Direkt vom Handy in unser gemeinsames Album. <?= h($windowNote('open', 'photos_release_at', 'photos_release_end_at')) ?></p>
                 <?php if (!empty($photos['upload_url'])): ?><a class="button button-primary" href="<?= h($photos['upload_url']) ?>" target="_blank" rel="noopener noreferrer">Schnappschüsse hochladen</a><?php endif; ?>
             <?php elseif ($uploadWindow === 'expired'): ?>
-                <p>Der Upload ist abgeschlossen. Vielen Dank für eure Bilder!</p>
+                <p>Der Upload ist abgeschlossen. <?= h(you('Vielen Dank für eure Bilder!', 'Vielen Dank für deine Bilder!')) ?></p>
             <?php else: ?>
                 <p><?= h($windowNote('pending', 'photos_release_at', 'photos_release_end_at')) ?></p>
             <?php endif; ?>
@@ -49,7 +49,7 @@ $windowNote = static function (string $state, string $startKey, string $endKey):
                 <p>Alle geteilten Schnappschüsse an einem Ort. <?= h($windowNote('open', 'photos_download_release_at', 'photos_download_release_end_at')) ?></p>
                 <?php if (!empty($photos['download_url'])): ?><a class="button button-secondary" href="<?= h($photos['download_url']) ?>" target="_blank" rel="noopener noreferrer">Album öffnen</a><?php endif; ?>
             <?php elseif ($downloadWindow === 'expired'): ?>
-                <p>Das Album ist inzwischen geschlossen. Meldet euch bei uns, falls ihr die Bilder noch braucht.</p>
+                <p>Das Album ist inzwischen geschlossen. <?= h(you('Meldet euch bei uns, falls ihr die Bilder noch braucht.', 'Melde dich bei uns, falls du die Bilder noch brauchst.')) ?></p>
             <?php else: ?>
                 <p><?= h($windowNote('pending', 'photos_download_release_at', 'photos_download_release_end_at')) ?></p>
             <?php endif; ?>
