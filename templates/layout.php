@@ -43,8 +43,8 @@ $adminMenu = [
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=b76e514f" />
     <meta name="apple-mobile-web-app-title" content="Hochzeitswebsite" />
     <link rel="manifest" href="/site.webmanifest?v=b76e514f" />
-    <link rel="stylesheet" href="/assets/styles.css?v=1796580795">
-    <script src="/assets/app.js?v=1796578344" defer></script>
+    <link rel="stylesheet" href="/assets/styles.css?v=1796583271">
+    <script src="/assets/app.js?v=1796583271" defer></script>
 </head>
 <body class="<?= $isAdmin ? 'admin-context has-sidebar' : '' ?>">
 <a class="skip-link" href="#main">Zum Inhalt springen</a>

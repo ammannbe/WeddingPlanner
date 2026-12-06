@@ -36,7 +36,7 @@
             <?php if ($accommodationClosesAt !== null): ?>
                 <p class="accommodation-deadline">Anmeldeschluss: <strong><?= h(format_event_date($accommodationClosesAt)) ?></strong></p>
             <?php endif; ?>
-            <p><?= h(you('Ihr könnt direkt beim Hotel ein Zimmer buchen. Nennt dabei bitte unsere Hochzeit.', 'Du kannst direkt beim Hotel ein Zimmer buchen. Nenne dabei bitte unsere Hochzeit.')) ?></p>
+            <p><?= h(you('Falls ihr eine Übernachtungsmöglichkeit sucht, besteht die Möglichkeit, direkt beim Hotel ein Zimmer zu buchen. Nennt bei der Buchung unsere Hochzeit.', 'Falls du eine Übernachtungsmöglichkeit suchst, besteht die Möglichkeit, direkt beim Hotel ein Zimmer zu buchen. Nenne bei der Buchung unsere Hochzeit.')) ?></p>
             <div class="accommodation-actions">
                 <?php if ($accommodationPrices): ?>
                     <button class="button button-secondary" type="button" data-dialog-open="price-dialog">Preise anzeigen</button>

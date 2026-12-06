@@ -78,6 +78,7 @@ html { scroll-behavior: smooth; }
 body {
   margin: 0;
   min-height: 100vh;
+  min-height: 100svh;
   color: var(--ink);
   background:
     radial-gradient(ellipse at 0 20%, rgba(183, 168, 156, .26), transparent 32%),
@@ -155,7 +156,7 @@ h2 { font-size: clamp(1.45rem, 3vw, 2rem); }
 .nav-toggle { display: none; width: 44px; height: 44px; border: 0; background: transparent; }
 .nav-toggle span:not(.sr-only) { display: block; width: 24px; height: 2px; margin: 5px auto; background: var(--ink); }
 
-.site-main { width: min(1180px, calc(100% - 2rem)); min-height: calc(100vh - 160px); margin: 0 auto; padding: clamp(2.2rem, 6vw, 6.5rem) 0; }
+.site-main { width: min(1180px, calc(100% - 2rem)); min-height: calc(100vh - 160px); min-height: calc(100svh - 160px); margin: 0 auto; padding: clamp(2.2rem, 6vw, 6.5rem) 0; }
 .public-main { width: 100%; min-height: 100svh; padding: 0; }
 
 /* Der Brautpaar-Bereich hat zu viele Menuepunkte fuer eine Kopfzeile. */
@@ -201,11 +202,13 @@ h2 { font-size: clamp(1.45rem, 3vw, 2rem); }
 }
 .watercolor-frame::before, .watercolor-frame::after {
   content: '';
-  position: absolute;
+  /* fixed statt absolute: Das Aquarell füllt auch dann die ganze Höhe, wenn die URL-Leiste des Handys ein- oder ausfährt. */
+  position: fixed;
   z-index: 0;
   top: 0;
+  bottom: 0;
   width: min(38vw, 550px);
-  height: 100%;
+  height: auto;
   opacity: .78;
   filter: blur(.4px);
   pointer-events: none;

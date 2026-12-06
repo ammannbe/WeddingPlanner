@@ -9,12 +9,12 @@ $showCouple = in_array('couple', $contactSections, true);
 ?>
 <?php if ($showToastmaster || $showCouple): ?>
 <section class="contact-box reveal-up" aria-labelledby="contact-title">
-    <h2 id="contact-title">Noch Fragen?</h2>
+    <h2 id="contact-title">Bei Fragen …</h2>
     <div class="contact-grid">
         <?php if ($showToastmaster): ?>
             <article class="contact-card">
-                <h3>Programm, Menü und Allergien</h3>
-                <p><?= h(you('Bei Fragen wendet ihr euch an unsere Tafelmajore.', 'Bei Fragen wendest du dich an unsere Tafelmajore.')) ?></p>
+                <h3>… zu Programm, Menü und Allergien</h3>
+                <p>stehen unsere Tafelmajore gerne zur Verfügung.</p>
                 <?php if ($toastmasterNames !== ''): ?><p class="contact-names"><?= h($toastmasterNames) ?></p><?php endif; ?>
                 <ul class="contact-links">
                     <?php if ($toastmasterEmail !== ''): ?><li><a href="mailto:<?= h($toastmasterEmail) ?>"><?= h($toastmasterEmail) ?></a></li><?php endif; ?>
@@ -24,8 +24,8 @@ $showCouple = in_array('couple', $contactSections, true);
         <?php endif; ?>
         <?php if ($showCouple): ?>
             <article class="contact-card">
-                <h3>An- und Abmeldung</h3>
-                <p><?= h(you('Bei Fragen zur An- oder Abmeldung meldet ihr euch direkt bei uns, per E-Mail oder telefonisch.', 'Bei Fragen zur An- oder Abmeldung meldest du dich direkt bei uns, per E-Mail oder telefonisch.')) ?></p>
+                <h3>… zur An- oder Abmeldung</h3>
+                <p><?= h(you('wendet euch gerne direkt bei uns per E-Mail oder telefonisch.', 'wende dich gerne direkt bei uns per E-Mail oder telefonisch.')) ?></p>
                 <?php if ($coupleEmail !== ''): ?>
                     <ul class="contact-links"><li><a href="mailto:<?= h($coupleEmail) ?>"><?= h($coupleEmail) ?></a></li></ul>
                 <?php endif; ?>

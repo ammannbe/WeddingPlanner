@@ -1041,8 +1041,10 @@
     const hint = document.querySelector('[data-scroll-hint]');
     if (!hint) return;
     const update = () => {
-      const remaining = document.documentElement.scrollHeight - (window.scrollY + window.innerHeight);
-      const hidden = remaining <= 50;
+      const scrollable = document.documentElement.scrollHeight - window.innerHeight;
+      const remaining = scrollable - window.scrollY;
+      // Eine Seite, die nur wegen der ein- oder ausfahrenden URL-Leiste minimal scrollt, bekommt keinen Pfeil.
+      const hidden = remaining <= 50 || scrollable < 120;
       hint.hidden = false;
       hint.classList.toggle('is-hidden', hidden);
       hint.tabIndex = hidden ? -1 : 0;
