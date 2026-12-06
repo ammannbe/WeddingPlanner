@@ -236,7 +236,7 @@ try {
             $existing->execute(['item_id' => $itemId, 'group_id' => (int) $group['id']]);
             if ($existing->fetchColumn() !== false) {
                 $pdo->rollBack();
-                flash('error', you('Ihr habt diesen Wunsch bereits reserviert.', 'Du hast diesen Wunsch bereits reserviert.'));
+                flash('error', you('Ihr habt für diesen Wunsch bereits einen Beitrag zugesagt.', 'Du hast für diesen Wunsch bereits einen Beitrag zugesagt.'));
                 redirect('/wunschliste');
             }
 
@@ -246,7 +246,7 @@ try {
             $reservationLimit = $item['reservation_limit'] !== null ? (int) $item['reservation_limit'] : null;
             if ($reservationLimit !== null && $reservationCount >= $reservationLimit) {
                 $pdo->rollBack();
-                flash('error', 'Dieser Wunsch ist bereits vollständig reserviert.');
+                flash('error', 'Für diesen Wunsch sind bereits alle Beiträge zugesagt.');
                 redirect('/wunschliste');
             }
 
@@ -255,13 +255,13 @@ try {
             );
             $insert->execute(['item_id' => $itemId, 'group_id' => (int) $group['id']]);
             $pdo->commit();
-            flash('success', you('Der Wunsch ist für euch reserviert. Vielen Dank!', 'Der Wunsch ist für dich reserviert. Vielen Dank!'));
+            flash('success', you('Danke! Euer Beitrag zu diesem Wunsch ist notiert.', 'Danke! Dein Beitrag zu diesem Wunsch ist notiert.'));
         } catch (PDOException $exception) {
             if ($pdo->inTransaction()) {
                 $pdo->rollBack();
             }
             if ((string) $exception->getCode() === '23000') {
-                flash('error', you('Ihr habt diesen Wunsch bereits reserviert.', 'Du hast diesen Wunsch bereits reserviert.'));
+                flash('error', you('Ihr habt für diesen Wunsch bereits einen Beitrag zugesagt.', 'Du hast für diesen Wunsch bereits einen Beitrag zugesagt.'));
             } else {
                 throw $exception;
             }
@@ -277,7 +277,7 @@ try {
             'DELETE FROM wishlist_reservations WHERE item_id = :item_id AND group_id = :group_id'
         );
         $delete->execute(['item_id' => (int) $itemId, 'group_id' => (int) $group['id']]);
-        flash('success', 'Die Reservation wurde aufgehoben.');
+        flash('success', 'Die Zusage wurde zurückgenommen.');
         redirect('/wunschliste');
     }
 
@@ -1436,67 +1436,101 @@ try {
         exit;
     }
 
-    if ($path === '/brautpaar/wunschliste/neu' && request_method() === 'POST') {
+    if ($path === '/brautpaar/wunschliste/anlegen' && request_method() === 'POST') {
         require_post();
         Auth::requireAdmin();
+        header('Content-Type: application/json; charset=utf-8');
+        $pdo = Database::connection();
+        $nextOrder = (int) $pdo->query('SELECT COALESCE(MAX(sort_order), 0) + 10 FROM wishlist_items')->fetchColumn();
+        $insert = $pdo->prepare('INSERT INTO wishlist_items (title, sort_order) VALUES (:title, :sort_order)');
+        $insert->execute(['title' => 'Neuer Wunsch', 'sort_order' => min($nextOrder, 65535)]);
+        echo json_encode(['ok' => true, 'id' => (int) $pdo->lastInsertId(), 'title' => 'Neuer Wunsch']);
+        exit;
+    }
+
+    if ($path === '/brautpaar/wunschliste/eintrag' && request_method() === 'POST') {
+        require_post();
+        Auth::requireAdmin();
+        header('Content-Type: application/json; charset=utf-8');
+        $pdo = Database::connection();
+        $itemId = (int) filter_var($_POST['item_id'] ?? 0, FILTER_VALIDATE_INT);
+        $count = $pdo->prepare('SELECT COUNT(*) FROM wishlist_reservations WHERE item_id = :id');
+        $count->execute(['id' => $itemId]);
+        $contributions = (int) $count->fetchColumn();
+        $exists = $pdo->prepare('SELECT COUNT(*) FROM wishlist_items WHERE id = :id');
+        $exists->execute(['id' => $itemId]);
+        if ($itemId <= 0 || (int) $exists->fetchColumn() === 0) {
+            http_response_code(404);
+            echo json_encode(['error' => 'Der Wunsch wurde nicht gefunden.']);
+            exit;
+        }
+
         $title = trim((string) ($_POST['title'] ?? ''));
         $description = trim((string) ($_POST['description'] ?? ''));
         $limitInput = trim((string) ($_POST['reservation_limit'] ?? ''));
-        $reservationLimit = $limitInput === '' ? null : filter_var($limitInput, FILTER_VALIDATE_INT, [
-            'options' => ['min_range' => 1, 'max_range' => 65535],
-        ]);
-        if ($title === '' || text_length($title) > 190 || text_length($description) > 2000
-            || ($limitInput !== '' && $reservationLimit === false)) {
-            flash('error', 'Bitte Titel und Beschreibung prüfen.');
-            redirect('/brautpaar/wunschliste');
+        $limit = $limitInput === '' ? null : filter_var($limitInput, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 65535]]);
+        $active = ($_POST['active'] ?? '1') === '0' ? 0 : 1;
+        if ($title === '' || text_length($title) > 190 || text_length($description) > 2000 || ($limitInput !== '' && $limit === false)) {
+            http_response_code(422);
+            echo json_encode(['error' => 'Bitte Titel, Beschreibung und die maximale Anzahl prüfen.']);
+            exit;
         }
-        $insert = Database::connection()->prepare(
-            'INSERT INTO wishlist_items (title, description, reservation_limit)
-             VALUES (:title, :description, :reservation_limit)'
-        );
-        $insert->execute([
-            'title' => $title,
-            'description' => $description !== '' ? $description : null,
-            'reservation_limit' => $reservationLimit === false ? null : $reservationLimit,
-        ]);
-        flash('success', 'Der Wunsch wurde hinzugefügt.');
-        redirect('/brautpaar/wunschliste');
-    }
-
-    if ($path === '/brautpaar/wunschliste/anzahl' && request_method() === 'POST') {
-        require_post();
-        Auth::requireAdmin();
-        $itemId = filter_var($_POST['item_id'] ?? null, FILTER_VALIDATE_INT);
-        $limitInput = trim((string) ($_POST['reservation_limit'] ?? ''));
-        $reservationLimit = $limitInput === '' ? null : filter_var($limitInput, FILTER_VALIDATE_INT, [
-            'options' => ['min_range' => 1, 'max_range' => 65535],
-        ]);
-        if (!$itemId || ($limitInput !== '' && $reservationLimit === false)) {
-            flash('error', 'Bitte eine gültige Anzahl ab 1 eingeben oder das Feld leer lassen.');
-            redirect('/brautpaar/wunschliste');
+        if ($limit !== null && $limit < $contributions) {
+            http_response_code(422);
+            echo json_encode(['error' => sprintf('Es sind bereits %d Beiträge zugesagt, die Anzahl darf nicht kleiner sein.', $contributions)]);
+            exit;
         }
-        $update = Database::connection()->prepare(
-            'UPDATE wishlist_items SET reservation_limit = :reservation_limit WHERE id = :id'
+        $update = $pdo->prepare(
+            'UPDATE wishlist_items
+             SET title = :title, description = :description, reservation_limit = :reservation_limit, active = :active
+             WHERE id = :id'
         );
         $update->execute([
-            'reservation_limit' => $reservationLimit === false ? null : $reservationLimit,
+            'title' => $title,
+            'description' => $description === '' ? null : $description,
+            'reservation_limit' => $limit,
+            'active' => $active,
             'id' => $itemId,
         ]);
-        flash('success', $reservationLimit === null
-            ? 'Die Anzahl Reservationen ist nun unbegrenzt.'
-            : 'Die maximale Anzahl Reservationen wurde gespeichert.');
-        redirect('/brautpaar/wunschliste');
+        echo json_encode(['ok' => true]);
+        exit;
     }
 
-    if ($path === '/brautpaar/wunschliste/status' && request_method() === 'POST') {
+    if ($path === '/brautpaar/wunschliste/reihenfolge' && request_method() === 'POST') {
         require_post();
         Auth::requireAdmin();
-        $itemId = filter_var($_POST['item_id'] ?? null, FILTER_VALIDATE_INT);
-        $active = ($_POST['active'] ?? '') === '1' ? 1 : 0;
-        $update = Database::connection()->prepare('UPDATE wishlist_items SET active = :active WHERE id = :id');
-        $update->execute(['active' => $active, 'id' => (int) $itemId]);
-        flash('success', $active ? 'Der Wunsch ist wieder sichtbar.' : 'Der Wunsch wurde ausgeblendet.');
-        redirect('/brautpaar/wunschliste');
+        header('Content-Type: application/json; charset=utf-8');
+        $itemIds = array_map('intval', (array) ($_POST['item_ids'] ?? []));
+        $submittedIds = $itemIds;
+        $existingIds = array_map('intval', Database::connection()->query(
+            'SELECT id FROM wishlist_items ORDER BY sort_order, id'
+        )->fetchAll(PDO::FETCH_COLUMN));
+        sort($submittedIds);
+        sort($existingIds);
+        if ($submittedIds !== $existingIds) {
+            http_response_code(422);
+            echo json_encode(['error' => 'Die Reihenfolge der Wünsche ist nicht gültig.']);
+            exit;
+        }
+        $updateOrder = Database::connection()->prepare('UPDATE wishlist_items SET sort_order = :sort_order WHERE id = :id');
+        $sortOrder = 10;
+        foreach ($itemIds as $itemId) {
+            $updateOrder->execute(['sort_order' => min($sortOrder, 65535), 'id' => $itemId]);
+            $sortOrder += 10;
+        }
+        echo json_encode(['ok' => true]);
+        exit;
+    }
+
+    if ($path === '/brautpaar/wunschliste/loeschen' && request_method() === 'POST') {
+        require_post();
+        Auth::requireAdmin();
+        header('Content-Type: application/json; charset=utf-8');
+        $itemId = (int) filter_var($_POST['item_id'] ?? 0, FILTER_VALIDATE_INT);
+        $delete = Database::connection()->prepare('DELETE FROM wishlist_items WHERE id = :id');
+        $delete->execute(['id' => $itemId]);
+        echo json_encode(['ok' => true]);
+        exit;
     }
 
     if ($path === '/brautpaar/pinnwand' && request_method() === 'GET') {

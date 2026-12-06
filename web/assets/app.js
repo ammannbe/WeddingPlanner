@@ -474,6 +474,103 @@
     });
   }
 
+  /** Wunschliste im Brautpaar-Bereich: automatisches Speichern, Sortieren, Hinzufügen und Löschen. */
+  function initWishlistAdmin(root) {
+    const wishList = root.querySelector('[data-wish-list]');
+    if (!wishList) return;
+    const csrf = wishList.querySelector('input[name="_csrf"]')?.value || '';
+    const rows = wishList.querySelector('[data-repeatable-list]');
+    const rowTemplate = root.querySelector('[data-wish-row-template]');
+    const emptyHint = wishList.querySelector('[data-wish-empty]');
+    const listState = wishList.querySelector('[data-wish-list-state]');
+    const saveTimers = new WeakMap();
+    let orderTimer = null;
+
+    const valuesOf = (row) => Object.fromEntries(
+      [...row.querySelectorAll('[data-wish-field]')].map((field) => [
+        field.dataset.wishField,
+        field.type === 'checkbox' ? (field.checked ? '1' : '0') : field.value.trim(),
+      ]),
+    );
+    const snapshotOf = (row) => JSON.stringify(valuesOf(row));
+
+    const saveRow = async (row) => {
+      window.clearTimeout(saveTimers.get(row));
+      if (!row || !row.isConnected) return;
+      const snapshot = snapshotOf(row);
+      if (snapshot === row.dataset.savedWish) return;
+      const fields = valuesOf(row);
+      if (!fields.title) return;
+      const saved = await saveFragment('/brautpaar/wunschliste/eintrag', csrf, row.querySelector('[data-wish-state]'), {
+        item_id: row.dataset.wishItem,
+        ...fields,
+      });
+      if (saved) row.dataset.savedWish = snapshot;
+    };
+
+    const trackRow = (row) => {
+      row.dataset.savedWish = snapshotOf(row);
+      row.querySelector('[data-wish-field="title"]')?.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') { event.preventDefault(); event.target.blur(); }
+      });
+    };
+    rows?.querySelectorAll('[data-wish-item]').forEach(trackRow);
+
+    wishList.addEventListener('input', (event) => {
+      const row = event.target.closest('[data-wish-field]')?.closest('[data-wish-item]');
+      if (!row || event.target.type === 'checkbox') return;
+      window.clearTimeout(saveTimers.get(row));
+      saveTimers.set(row, window.setTimeout(() => saveRow(row), 800));
+    });
+    wishList.addEventListener('change', (event) => {
+      const row = event.target.closest('[data-wish-field]')?.closest('[data-wish-item]');
+      if (row) saveRow(row);
+    });
+    wishList.addEventListener('focusout', (event) => {
+      const row = event.target.closest('[data-wish-field]')?.closest('[data-wish-item]');
+      if (row) saveRow(row);
+    });
+
+    const saveOrder = () => {
+      const itemIds = [...(rows?.querySelectorAll('[data-wish-item]') || [])].map((row) => row.dataset.wishItem).filter(Boolean);
+      if (!itemIds.length) return;
+      window.clearTimeout(orderTimer);
+      orderTimer = window.setTimeout(() => {
+        saveFragment('/brautpaar/wunschliste/reihenfolge', csrf, listState, { 'item_ids[]': itemIds });
+      }, 300);
+    };
+    wishList.addEventListener('rows-reordered', saveOrder);
+
+    wishList.addEventListener('click', (event) => {
+      if (event.target.closest('[data-wish-add]')) {
+        saveFragment('/brautpaar/wunschliste/anlegen', csrf, listState, {}, (data) => {
+          if (!rowTemplate || !rows) return;
+          const holder = document.createElement('div');
+          holder.innerHTML = rowTemplate.innerHTML.replaceAll('__id__', String(data.id));
+          const row = holder.firstElementChild;
+          row.querySelector('[data-wish-field="title"]').value = data.title;
+          rows.append(row);
+          trackRow(row);
+          if (emptyHint) emptyHint.hidden = true;
+          row.querySelector('[data-wish-field="title"]')?.select();
+        });
+        return;
+      }
+
+      const remove = event.target.closest('[data-wish-delete]');
+      const row = remove?.closest('[data-wish-item]');
+      if (!row) return;
+      const title = row.querySelector('[data-wish-field="title"]')?.value.trim() || 'Wunsch';
+      const contributions = Number(remove.dataset.contributions || 0);
+      const warning = contributions > 0 ? `\n\nEs sind bereits ${contributions} Beiträge zugesagt, sie werden ebenfalls gelöscht.` : '';
+      if (!window.confirm(`„${title}“ wirklich löschen?${warning}`)) return;
+      saveFragment('/brautpaar/wunschliste/loeschen', csrf, row.querySelector('[data-wish-state]'), { item_id: row.dataset.wishItem }, () => {
+        row.remove();
+        if (emptyHint) emptyHint.hidden = Boolean(rows?.querySelector('[data-wish-item]'));
+      });
+    });
+  }
+
   function initLocationList(root) {
     const locationList = root.querySelector('[data-location-list]');
     if (!locationList) return;
@@ -798,9 +895,25 @@
     show(0);
   }
 
+  /** Öffnet und schliesst <dialog>-Popups (Escape und Klick auf den Hintergrund schliessen ebenfalls). */
+  function initDialogs(root) {
+    root.querySelectorAll('[data-dialog-open]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const dialog = document.getElementById(button.dataset.dialogOpen);
+        if (dialog && typeof dialog.showModal === 'function') dialog.showModal();
+      });
+    });
+    root.querySelectorAll('dialog').forEach((dialog) => {
+      dialog.addEventListener('click', (event) => {
+        if (event.target === dialog || event.target.closest('[data-dialog-close]')) dialog.close();
+      });
+    });
+  }
+
   /** Bindet alle Verhaltensweisen innerhalb von root; wird initial und nach jedem AJAX-Seitenwechsel aufgerufen. */
   function initMain(root) {
     initCountdown(root);
+    initDialogs(root);
     initAttendanceToggle(root);
     initCharCounters(root);
     initCopyButtons(root);
@@ -808,6 +921,7 @@
     initGeoLinks(root);
     initPackingList(root);
     initBudgetList(root);
+    initWishlistAdmin(root);
     initLocationList(root);
     initPlanningList(root);
     initTabs(root);
@@ -895,25 +1009,9 @@
         const data = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(data.error || 'Speichern fehlgeschlagen.');
         if (data.redirect) await navigateTo(data.redirect);
-  /** Öffnet und schliesst <dialog>-Popups (Escape und Klick auf den Hintergrund schliessen ebenfalls). */
-  function initDialogs(root) {
-    root.querySelectorAll('[data-dialog-open]').forEach((button) => {
-      button.addEventListener('click', () => {
-        const dialog = document.getElementById(button.dataset.dialogOpen);
-        if (dialog && typeof dialog.showModal === 'function') dialog.showModal();
-      });
-    });
-    root.querySelectorAll('dialog').forEach((dialog) => {
-      dialog.addEventListener('click', (event) => {
-        if (event.target === dialog || event.target.closest('[data-dialog-close]')) dialog.close();
-      });
-    });
-  }
-
       }).catch((error) => {
         showMainFlash('error', error.message || 'Speichern fehlgeschlagen.');
       }).finally(() => {
-    initDialogs(root);
         buttons.forEach((button) => { button.disabled = false; });
       });
     });

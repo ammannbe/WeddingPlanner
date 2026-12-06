@@ -642,3 +642,22 @@ th { background: var(--paper-deep); font-size: .7rem; letter-spacing: .08em; tex
 .price-table th { background: transparent; color: var(--ink); font-size: 1rem; font-weight: 500; letter-spacing: normal; text-transform: none; }
 .price-note { color: var(--ink-soft); font-size: .88rem; }
 .price-dialog .button { width: 100%; margin-top: .6rem; }
+
+/* Wunschliste im Brautpaar-Bereich */
+.wish-admin-list { display: grid; gap: .7rem; }
+.wish-admin-item { padding: .9rem 1rem; border: 1px solid rgba(94, 70, 54, .12); border-radius: 12px; background: rgba(255, 253, 250, .72); }
+.wish-admin-item.is-dragging { opacity: .55; border-style: dashed; }
+.wish-sort { margin-bottom: .45rem; }
+.wish-sort .sort-grip { touch-action: none; }
+.wish-sort .save-state { margin-right: auto; text-align: left; }
+.wish-admin-grid { display: grid; grid-template-columns: minmax(180px, 1.2fr) minmax(150px, .6fr) 32px; grid-template-areas: 'title limit delete' 'description description description' 'active active active'; gap: .7rem; align-items: end; }
+.wish-title-field { grid-area: title; }
+.wish-limit-field { grid-area: limit; }
+.wish-description-field { grid-area: description; }
+.wish-active-field { grid-area: active; }
+.wish-delete { grid-area: delete; margin-bottom: .28rem; }
+.wish-admin-item textarea { min-height: 70px; resize: vertical; }
+.wish-admin-item .reservation-capacity { margin: .6rem 0 0; }
+@media (max-width: 640px) {
+  .wish-admin-grid { grid-template-columns: 1fr 32px; grid-template-areas: 'title delete' 'limit limit' 'description description' 'active active'; }
+}

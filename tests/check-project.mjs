@@ -113,6 +113,7 @@ const programTemplate = fs.readFileSync(path.join(root, 'templates/admin_program
 assert(!programTemplate.includes('Programm speichern'), 'Das Programm darf keinen manuellen Speicherknopf enthalten');
 assert(programTemplate.includes('data-location-list'), 'Programm-Autosave-Markierung fehlt');
 assert(appScript.includes("'/brautpaar/programm/eintrag'"), 'Programm-Autosave fehlt im Browser-Skript');
+assert(appScript.includes('initWishlistAdmin') && index.includes('/brautpaar/wunschliste/reihenfolge') && index.includes('/brautpaar/wunschliste/loeschen'), 'Wunschliste muss sortier- und löschbar sein');
 assert(appScript.includes('X-Requested-With'), 'AJAX-Formularübermittlung fehlt im Browser-Skript');
 assert(!index.includes('rsvp_accommodation') && !appScript.includes('initAccommodation'), 'Die Zimmerbuchung darf nicht mehr im Code vorkommen');
 assert(!index.includes('final_confirmation'), 'Die Endgültig-Absenden-Checkbox ist entfernt');
