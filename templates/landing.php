@@ -14,7 +14,7 @@
 
         <form class="login-card" action="/login" method="post">
             <input type="hidden" name="_csrf" value="<?= h(Csrf::token()) ?>">
-            <label for="guest-name">Exakter Name(n) gemäss Umschlag der Einladung</label>
+            <label for="guest-name">Zur Anmeldung Namen gemäss Umschlag der Einladung</label>
             <div class="input-action">
                 <input id="guest-name" name="name" type="text" maxlength="190" required autocomplete="username" autocapitalize="words" spellcheck="false" placeholder="Bspw. Anna &amp; Ben Beispiel">
                 <button type="submit" class="button button-primary">Eintreten</button>

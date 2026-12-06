@@ -36,7 +36,7 @@
             <?php if ($accommodationClosesAt !== null): ?>
                 <p class="accommodation-deadline">Anmeldeschluss: <strong><?= h(format_event_date($accommodationClosesAt)) ?></strong></p>
             <?php endif; ?>
-            <p><?= h(you('Ihr könnt direkt beim Hotel ein Zimmer buchen. Nennt dabei bitte unsere Hochzeit: Die angezeigten Preise sind bereits Spezialpreise für unsere Gäste.', 'Du kannst direkt beim Hotel ein Zimmer buchen. Nenne dabei bitte unsere Hochzeit: Die angezeigten Preise sind bereits Spezialpreise für unsere Gäste.')) ?></p>
+            <p><?= h(you('Ihr könnt direkt beim Hotel ein Zimmer buchen. Nennt dabei bitte unsere Hochzeit.', 'Du kannst direkt beim Hotel ein Zimmer buchen. Nenne dabei bitte unsere Hochzeit.')) ?></p>
             <div class="accommodation-actions">
                 <?php if ($accommodationPrices): ?>
                     <button class="button button-secondary" type="button" data-dialog-open="price-dialog">Preise anzeigen</button>
@@ -49,7 +49,7 @@
     <?php endif; ?>
 
     <div class="submit-panel">
-        <p class="notice-inline"><?= h(you('Wir feiern unseren Tag bewusst im Kreis der Erwachsenen und bitten euch deshalb, ohne Kinder zu kommen. Danke für euer Verständnis, wir freuen uns sehr auf euch!', 'Wir feiern unseren Tag bewusst im Kreis der Erwachsenen und bitten dich deshalb, ohne Kinder zu kommen. Danke für dein Verständnis, wir freuen uns sehr auf dich!')) ?></p>
+        <p class="notice-inline"><?= h(you('Wir feiern unseren Tag bewusst nur im Kreis der Erwachsenen ohne Kinder. Wir freuen uns sehr auf euch!', 'Wir feiern unseren Tag bewusst nur im Kreis der Erwachsenen ohne Kinder. Wir freuen uns sehr auf dich!')) ?></p>
         <button class="button button-primary" type="submit">Anmeldung senden</button>
         <p><strong>Wichtig:</strong> Nach dem Absenden sind keine Änderungen mehr online möglich.</p>
     </div>
