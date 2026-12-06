@@ -706,3 +706,6 @@ th { background: var(--paper-deep); font-size: .7rem; letter-spacing: .08em; tex
 .app-sections .install-card { width: 100%; margin: 0 auto; }
 .install-card p { margin: .4rem 0 0; }
 .install-card .button { margin-top: .9rem; }
+
+/* Leerer Bereich (keine App-Karte sichtbar): kein zusätzlicher Abstand */
+.app-sections:not(:has(> section:not([hidden]))) { display: none; }

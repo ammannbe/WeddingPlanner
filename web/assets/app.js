@@ -1091,18 +1091,21 @@
     const ios = card.querySelector('[data-install-ios]');
     const other = card.querySelector('[data-install-other]');
     const isIos = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const isAndroid = /Android/.test(navigator.userAgent);
     let deferred = null;
 
+    // Die Karte erscheint nur, wenn sich die Seite wirklich als App speichern lässt: mit Install-Button (Chrome, Edge),
+    // per Anleitung auf iOS oder im Menü von Android-Browsern. Desktop-Firefox und -Safari bekommen sie nicht.
     const show = () => {
-      card.hidden = false;
-      if (deferred) { button.hidden = false; ios.hidden = true; other.hidden = true; return; }
-      button.hidden = true;
-      ios.hidden = !isIos;
-      other.hidden = isIos;
+      card.hidden = !(deferred || isIos || isAndroid);
+      if (card.hidden) return;
+      button.hidden = !deferred;
+      ios.hidden = Boolean(deferred) || !isIos;
+      other.hidden = Boolean(deferred) || isIos;
     };
 
     window.addEventListener('beforeinstallprompt', (event) => { event.preventDefault(); deferred = event; show(); });
-    window.addEventListener('appinstalled', () => { card.hidden = true; });
+    window.addEventListener('appinstalled', () => { deferred = null; card.hidden = true; });
     button.addEventListener('click', async () => {
       if (!deferred) return;
       deferred.prompt();
