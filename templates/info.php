@@ -17,8 +17,4 @@
     <?php endforeach; ?>
 </section>
 
-<section class="notice-card reveal-up">
-    <h2>Noch Fragen?</h2>
-    <p>Änderungen zur Anmeldung oder zum Menüwunsch bitte direkt dem Tafelmajor mitteilen.</p>
-    <?php if (setting('change_contact', '') !== ''): ?><a class="button button-secondary" href="mailto:<?= h(setting('change_contact')) ?>"><?= h(setting('change_contact')) ?></a><?php endif; ?>
-</section>
+<?php require APP_ROOT . '/templates/partials/contact_notice.php'; ?>

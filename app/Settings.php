@@ -29,9 +29,10 @@ final class Settings
             'photos_release_end_at' => ['label' => 'Freigabe-Ende Schnappschüsse Upload', 'group' => 'dates', 'type' => 'datetime', 'hint' => 'Leer bedeutet: unbegrenzt.'],
             'photos_download_release_end_at' => ['label' => 'Freigabe-Ende Schnappschüsse Download', 'group' => 'dates', 'type' => 'datetime', 'hint' => 'Leer bedeutet: unbegrenzt.'],
 
-            'accommodation_enabled' => ['label' => 'Übernachtungsanmeldung aktivieren', 'group' => 'accommodation', 'type' => 'boolean'],
-            'accommodation_location' => ['label' => 'Ort der Übernachtung', 'group' => 'accommodation', 'type' => 'text', 'max' => 190],
+            'accommodation_enabled' => ['label' => 'Hinweis zur Übernachtung anzeigen', 'group' => 'accommodation', 'type' => 'boolean', 'hint' => 'Zeigt auf der Anmeldeseite einen Hinweis zur Übernachtung. Gebucht wird direkt beim Hotel.'],
+            'accommodation_location' => ['label' => 'Hotel / Ort der Übernachtung', 'group' => 'accommodation', 'type' => 'text', 'max' => 190],
             'accommodation_closes_at' => ['label' => 'Anmeldeschluss Übernachtung', 'group' => 'accommodation', 'type' => 'datetime'],
+            'accommodation_url' => ['label' => 'Link zum Hotel', 'group' => 'accommodation', 'type' => 'url', 'max' => 500, 'hint' => 'Optional, beginnt mit https://'],
 
             'photos_json' => ['label' => 'Fotolinks', 'group' => 'photos', 'type' => 'photos'],
 
@@ -163,6 +164,16 @@ final class Settings
                     $values[$key] = ($input[$key] ?? '') === '1' ? '1' : '0';
                     break;
 
+                case 'url':
+                    $value = trim((string) ($input[$key] ?? ''));
+                    $max = $definition['max'] ?? 500;
+                    if ($value !== '' && (text_length($value) > $max || !preg_match('#^https?://#i', $value) || filter_var($value, FILTER_VALIDATE_URL) === false)) {
+                        $errors[] = sprintf('%s ist kein gültiger Link.', $definition['label']);
+                        break;
+                    }
+                    $values[$key] = $value;
+                    break;
+
                 case 'photos':
                     $values[$key] = self::encodePhotos($input['photos'] ?? [], $errors);
                     break;
@@ -173,14 +184,6 @@ final class Settings
             if (($values['accommodation_location'] ?? '') === '') {
                 $errors[] = 'Bitte gebt den Ort der Übernachtung an.';
             }
-            if (($values['accommodation_closes_at'] ?? '') === '') {
-                $errors[] = 'Bitte gebt den Anmeldeschluss für die Übernachtung an.';
-            }
-        }
-        $accommodationClosesAt = $values['accommodation_closes_at'] ?? '';
-        $rsvpClosesAt = $values['rsvp_closes_at'] ?? '';
-        if ($accommodationClosesAt !== '' && $rsvpClosesAt !== '' && $accommodationClosesAt > $rsvpClosesAt) {
-            $errors[] = 'Der Anmeldeschluss für die Übernachtung darf nicht nach dem allgemeinen Anmeldeschluss liegen.';
         }
 
         return ['values' => $values, 'errors' => $errors];

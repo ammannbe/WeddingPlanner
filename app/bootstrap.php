@@ -10,7 +10,6 @@ require APP_ROOT . '/app/Security.php';
 require APP_ROOT . '/app/Csrf.php';
 require APP_ROOT . '/app/Auth.php';
 require APP_ROOT . '/app/Settings.php';
-require APP_ROOT . '/app/Accommodation.php';
 require APP_ROOT . '/app/Planning.php';
 require APP_ROOT . '/app/Packing.php';
 require APP_ROOT . '/app/Budget.php';

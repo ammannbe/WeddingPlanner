@@ -46,7 +46,6 @@ const expected = [
   'templates/admin_planning.php', 'app/Planning.php',
   'templates/admin_packing.php', 'app/Packing.php',
   'templates/admin_budget.php', 'app/Budget.php',
-  'app/Accommodation.php',
   'app/QrCode.php', 'app/SwissQrBill.php',
   'web/assets/fonts/allura-latin-400-normal.woff2',
   'web/assets/fonts/cormorant-garamond-latin-400-normal.woff2',
@@ -102,14 +101,7 @@ assert(schema.includes('CREATE TABLE IF NOT EXISTS planning_tasks'), 'Planungsau
 assert(schema.includes('CREATE TABLE IF NOT EXISTS packing_groups'), 'Packlistengruppen fehlen im Schema');
 assert(schema.includes('CREATE TABLE IF NOT EXISTS packing_items'), 'Packlisteneinträge fehlen im Schema');
 assert(schema.includes('CREATE TABLE IF NOT EXISTS budget_items'), 'Budgetposten fehlen im Schema');
-assert(schema.includes('CREATE TABLE IF NOT EXISTS accommodation_room_types'), 'Zimmerarten fehlen im Schema');
-assert(schema.includes('CREATE TABLE IF NOT EXISTS rsvp_accommodation_requests'), 'Übernachtungsentscheidungen fehlen im Schema');
-assert(schema.includes('CREATE TABLE IF NOT EXISTS rsvp_accommodation_rooms'), 'Gebuchte Zimmer fehlen im Schema');
-assert(schema.includes('CREATE TABLE IF NOT EXISTS rsvp_accommodation_assignments'), 'Zimmerzuordnungen fehlen im Schema');
-assert(schema.includes('UNIQUE KEY accommodation_request_submission_unique (submission_id)'), 'Pro Anmeldung darf es nur eine Übernachtungsentscheidung geben');
-assert(schema.includes('UNIQUE KEY accommodation_answer_unique (answer_id)'), 'Eine Person darf nur einem Zimmer zugeordnet sein');
-assert(schema.includes('room_type_name VARCHAR(190) NOT NULL'), 'Historischer Name der Zimmerart fehlt');
-assert(schema.includes('room_type_capacity SMALLINT UNSIGNED NOT NULL'), 'Historische Zimmerkapazität fehlt');
+assert(!schema.includes('accommodation'), 'Die Zimmerbuchung ist entfernt, das Schema darf keine Übernachtungstabellen mehr anlegen');
 assert(!schema.includes('group_title'), 'Budgetposten dürfen keine Gruppen mehr enthalten');
 const budgetTemplate = fs.readFileSync(path.join(root, 'templates/admin_budget.php'), 'utf8');
 const appScript = fs.readFileSync(path.join(root, 'web/assets/app.js'), 'utf8');
@@ -122,9 +114,8 @@ assert(!programTemplate.includes('Programm speichern'), 'Das Programm darf keine
 assert(programTemplate.includes('data-location-list'), 'Programm-Autosave-Markierung fehlt');
 assert(appScript.includes("'/brautpaar/programm/eintrag'"), 'Programm-Autosave fehlt im Browser-Skript');
 assert(appScript.includes('X-Requested-With'), 'AJAX-Formularübermittlung fehlt im Browser-Skript');
-assert(appScript.includes('initAccommodation'), 'Zimmereditor fehlt im Browser-Skript');
-assert(index.includes('Accommodation::normalizeSubmission'), 'Serverseitige Validierung der Zimmerbuchung fehlt');
-assert(index.includes('rsvp_accommodation_assignments'), 'Zimmerzuordnungen werden nicht gespeichert oder ausgewertet');
+assert(!index.includes('rsvp_accommodation') && !appScript.includes('initAccommodation'), 'Die Zimmerbuchung darf nicht mehr im Code vorkommen');
+assert(!index.includes('final_confirmation'), 'Die Endgültig-Absenden-Checkbox ist entfernt');
 assert(phpSource.includes('photos_download_release_at'), 'Eigenes Zeitfenster für den Fotodownload fehlt');
 assert(schema.includes('reservation_limit SMALLINT UNSIGNED NULL'), 'Optionale Reservationsanzahl fehlt im Schema');
 assert(schema.includes('UNIQUE KEY wishlist_item_group_unique (item_id, group_id)'), 'Mehrfachreservationen pro Wunsch fehlen');
@@ -143,7 +134,7 @@ for (const file of files.filter((item) => !item.endsWith('.svg') && !item.endsWi
   for (const pattern of personalDataPatterns) assert(!pattern.test(content), `Mögliche personenbezogene oder veranstaltungsspezifische Daten in ${relative(file)}`);
 }
 for (const key of ['partner_one', 'partner_two', 'wedding_at', 'locations_json', 'bank_iban', 'photos_json',
-  'accommodation_enabled', 'accommodation_location', 'accommodation_closes_at']) {
+  'accommodation_enabled', 'accommodation_location', 'accommodation_closes_at', 'accommodation_url']) {
   assert(phpSource.includes(`'${key}'`), `Datenbankeinstellung fehlt: ${key}`);
 }
 

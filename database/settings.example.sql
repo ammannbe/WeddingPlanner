@@ -14,6 +14,7 @@ INSERT INTO content_settings (setting_key, setting_value) VALUES
 ('accommodation_enabled', '0'),
 ('accommodation_location', ''),
 ('accommodation_closes_at', ''),
+('accommodation_url', ''),
 ('photos_release_at', ''),
 ('photos_release_end_at', ''),
 ('photos_download_release_at', ''),

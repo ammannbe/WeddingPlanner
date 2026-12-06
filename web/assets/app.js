@@ -86,93 +86,6 @@
     });
   }
 
-  function initAccommodation(root) {
-    root.querySelectorAll('[data-accommodation]:not([data-accommodation-ready])').forEach((container) => {
-      container.setAttribute('data-accommodation-ready', '1');
-      if (container.hasAttribute('data-deadline-locked')) return;
-      const editor = container.querySelector('[data-accommodation-editor]');
-      const list = container.querySelector('[data-accommodation-room-list]');
-      const template = container.querySelector('[data-accommodation-room-template]');
-      const emptyHint = container.querySelector('[data-accommodation-empty]');
-      const addButton = container.querySelector('[data-accommodation-room-add]');
-      if (!editor || !list || !template || !addButton) return;
-      let nextIndex = Number(container.dataset.roomNextIndex || 0);
-      let accommodationRequested = false;
-
-      const attendingIds = () => new Set(
-        [...root.querySelectorAll('input[type="radio"][name$="[attendance]"][value="yes"]:checked')]
-          .map((radio) => radio.closest('.person-card')?.querySelector('input[type="hidden"][name$="[id]"]')?.value)
-          .filter(Boolean)
-      );
-      const sync = () => {
-        const attending = attendingIds();
-        const rooms = [...list.querySelectorAll('[data-accommodation-room]')];
-        rooms.forEach((room) => {
-          const type = room.querySelector('[data-accommodation-room-type]');
-          const capacity = Number(type?.selectedOptions[0]?.dataset.capacity || 0);
-          room.querySelectorAll('[data-accommodation-guest]').forEach((label) => {
-            const checkbox = label.querySelector('input');
-            if (!attending.has(checkbox.value)) checkbox.checked = false;
-          });
-          const checkedFields = [...room.querySelectorAll('input[type="checkbox"]:checked')];
-          if (capacity > 0 && checkedFields.length > capacity) {
-            checkedFields.slice(capacity).forEach((checkbox) => { checkbox.checked = false; });
-          }
-        });
-        const assigned = new Set(
-          [...list.querySelectorAll('input[type="checkbox"]:checked')].map((checkbox) => checkbox.value)
-        );
-        rooms.forEach((room, roomIndex) => {
-          room.querySelector('[data-room-number]').textContent = String(roomIndex + 1);
-          const type = room.querySelector('[data-accommodation-room-type]');
-          const capacity = Number(type?.selectedOptions[0]?.dataset.capacity || 0);
-          const checked = room.querySelectorAll('input[type="checkbox"]:checked').length;
-          const capacityText = room.querySelector('[data-accommodation-capacity]');
-          if (capacityText) capacityText.textContent = capacity ? `${checked} von maximal ${capacity} Personen zugeordnet.` : 'Wählt zuerst eine Zimmerart.';
-          room.querySelectorAll('[data-accommodation-guest]').forEach((label) => {
-            const checkbox = label.querySelector('input');
-            const mayAttend = attending.has(checkbox.value);
-            if (!mayAttend && checkbox.checked) checkbox.checked = false;
-            const assignedElsewhere = assigned.has(checkbox.value) && !checkbox.checked;
-            checkbox.disabled = !accommodationRequested || !mayAttend || assignedElsewhere || (capacity > 0 && checked >= capacity && !checkbox.checked);
-            label.hidden = !mayAttend;
-          });
-        });
-        if (emptyHint) emptyHint.hidden = list.children.length > 0;
-      };
-      const updateDecision = () => {
-        const yes = container.querySelector('input[name="accommodation[decision]"][value="yes"]:checked');
-        accommodationRequested = Boolean(yes);
-        editor.hidden = !yes;
-        editor.querySelectorAll('select, input[type="checkbox"]').forEach((field) => { field.disabled = !yes; });
-        if (yes && list.children.length === 0) addRoom();
-        sync();
-      };
-      container.querySelectorAll('input[name="accommodation[decision]"]').forEach((radio) => radio.addEventListener('change', updateDecision));
-      const addRoom = () => {
-        const holder = document.createElement('div');
-        holder.innerHTML = template.innerHTML.replaceAll('__index__', String(nextIndex));
-        nextIndex += 1;
-        const room = holder.firstElementChild;
-        if (!room) return null;
-        list.append(room);
-        sync();
-        room.querySelector('select')?.focus();
-        return room;
-      };
-      addButton.addEventListener('click', addRoom);
-      list.addEventListener('change', sync);
-      list.addEventListener('click', (event) => {
-        const button = event.target.closest('[data-accommodation-room-remove]');
-        if (!button) return;
-        button.closest('[data-accommodation-room]')?.remove();
-        sync();
-      });
-      root.addEventListener('attendance-changed', sync);
-      updateDecision();
-    });
-  }
-
   function initCharCounters(root) {
     root.querySelectorAll('[data-count-for]').forEach((counter) => {
       const field = document.getElementById(counter.dataset.countFor);
@@ -889,7 +802,6 @@
   function initMain(root) {
     initCountdown(root);
     initAttendanceToggle(root);
-    initAccommodation(root);
     initCharCounters(root);
     initCopyButtons(root);
     initRepeatables(root);
@@ -922,26 +834,6 @@
     try {
       response = await fetch(targetUrl, { credentials: 'same-origin' });
     } catch (_) {
-  /** Pfeil-Button: scrollt ca. 0.75 Seiten nach unten und verschwindet in den letzten 50 px der Seite. */
-  function initScrollHint() {
-    const hint = document.querySelector('[data-scroll-hint]');
-    if (!hint) return;
-    const update = () => {
-      const remaining = document.documentElement.scrollHeight - (window.scrollY + window.innerHeight);
-      const hidden = remaining <= 50;
-      hint.hidden = false;
-      hint.classList.toggle('is-hidden', hidden);
-      hint.tabIndex = hidden ? -1 : 0;
-      hint.setAttribute('aria-hidden', hidden ? 'true' : 'false');
-    };
-    hint.addEventListener('click', () => window.scrollBy({ top: window.innerHeight * 0.75, behavior: 'smooth' }));
-    window.addEventListener('scroll', update, { passive: true });
-    window.addEventListener('resize', update);
-    window.addEventListener('load', update);
-    update();
-  }
-
-  initScrollHint();
       window.location.assign(targetUrl);
       return;
     }
@@ -1030,5 +922,25 @@
     if (form.requestSubmit) form.requestSubmit(); else form.submit();
   });
 
+  /** Pfeil-Button: scrollt ca. 0.75 Seiten nach unten und verschwindet in den letzten 50 px der Seite. */
+  function initScrollHint() {
+    const hint = document.querySelector('[data-scroll-hint]');
+    if (!hint) return;
+    const update = () => {
+      const remaining = document.documentElement.scrollHeight - (window.scrollY + window.innerHeight);
+      const hidden = remaining <= 50;
+      hint.hidden = false;
+      hint.classList.toggle('is-hidden', hidden);
+      hint.tabIndex = hidden ? -1 : 0;
+      hint.setAttribute('aria-hidden', hidden ? 'true' : 'false');
+    };
+    hint.addEventListener('click', () => window.scrollBy({ top: window.innerHeight * 0.75, behavior: 'smooth' }));
+    window.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update);
+    window.addEventListener('load', update);
+    update();
+  }
+
+  initScrollHint();
   initMain(document);
 })();

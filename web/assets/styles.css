@@ -293,7 +293,10 @@ input:focus, textarea:focus { border-color: var(--gold); box-shadow: 0 0 0 3px r
 
 .stack-form { max-width: 860px; margin: 0 auto; }
 .person-card { margin: 0 0 1.2rem; padding: clamp(1.2rem, 3vw, 2rem); border: 1px solid rgba(94, 70, 54, .13); border-radius: var(--radius); background: rgba(255, 253, 250, .78); box-shadow: 0 8px 30px rgba(77, 57, 42, .05); }
-.person-card legend { padding: 0 .55rem; font: 1.55rem var(--serif); }
+.person-card legend, .person-card > h2 { float: left; width: 100%; margin: 0 0 1rem; padding: 0; font: 1.55rem/1.2 var(--serif); }
+.person-card > legend ~ *, .person-card > h2 ~ * { clear: both; }
+.accommodation-card > p { color: var(--ink-soft); }
+.accommodation-deadline { font-size: .88rem; }
 .choice-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; }
 .choice { display: flex; align-items: center; gap: .7rem; min-height: 56px; padding: .7rem 1rem; border: 1px solid rgba(94, 70, 54, .18); border-radius: 14px; background: var(--white); cursor: pointer; }
 .choice:has(input:checked) { border-color: var(--gold); background: rgba(242, 199, 106, .15); }
@@ -301,23 +304,10 @@ input:focus, textarea:focus { border-color: var(--gold); box-shadow: 0 0 0 3px r
 .attendance-details .choice { font-weight: 400; }
 .attendance-details .choice span { font-weight: 400; }
 .attendance-details { margin-top: 1.3rem; padding-top: 1.3rem; border-top: 1px solid rgba(94, 70, 54, .12); }
-.accommodation-card { margin-top: 2rem; }
-.accommodation-card > p { color: var(--ink-soft); }
-.accommodation-deadline { font-size: .88rem; }
-.accommodation-editor { margin-top: 1.3rem; padding-top: 1.3rem; border-top: 1px solid rgba(94, 70, 54, .12); }
-.accommodation-room { margin-bottom: 1rem; padding: 1rem; border: 1px solid rgba(94, 70, 54, .14); border-radius: 12px; background: var(--white); }
-.accommodation-room-heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
-.accommodation-room-heading h3 { margin: 0; font-size: 1.15rem; }
-.accommodation-people { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .4rem .8rem; margin-top: 1rem; }
-.accommodation-people .field-label { grid-column: 1 / -1; }
-.accommodation-card.is-locked { background: rgba(255, 253, 250, .52); }
-.accommodation-card :disabled { cursor: not-allowed; opacity: .62; }
 .attendance-details label:not(.choice), .stack-form > label, .inline-admin-form label { display: block; margin: 1rem 0; font-weight: 650; }
 .field-label { margin-bottom: .25rem; font-weight: 650; }
 .submit-panel { padding: 1.8rem; border-radius: var(--radius); background: rgba(217, 155, 40, .12); }
 .submit-panel .button { width: 100%; margin-top: 1rem; }
-.confirm-check { display: flex; gap: .7rem; align-items: flex-start; }
-.confirm-check input { width: 20px; height: 20px; margin-top: .2rem; accent-color: var(--gold); }
 .status-page, .locked-card { text-align: center; }
 .status-mark, .lock-icon { display: block; color: var(--gold); font: 4rem var(--script); }
 
@@ -361,7 +351,6 @@ input:focus, textarea:focus { border-color: var(--gold); box-shadow: 0 0 0 3px r
 .stats-grid article { padding: 1.2rem .8rem; border-radius: 18px; background: rgba(255, 253, 250, .82); text-align: center; box-shadow: 0 8px 24px rgba(77, 57, 42, .06); }
 .stats-grid strong { display: block; font: 2.3rem var(--serif); }
 .stats-grid span { color: var(--ink-soft); font-size: .7rem; text-transform: uppercase; }
-.dashboard-room-types { margin-bottom: 2rem; }
 .table-wrap { overflow-x: auto; border: 1px solid rgba(94, 70, 54, .12); border-radius: 18px; background: var(--white); }
 table { width: 100%; border-collapse: collapse; font-size: .87rem; }
 th, td { padding: .85rem; border-bottom: 1px solid rgba(94, 70, 54, .1); text-align: left; vertical-align: top; }
@@ -429,12 +418,6 @@ th { background: var(--paper-deep); font-size: .7rem; letter-spacing: .08em; tex
 .action-card.is-muted { opacity: .6; }
 .checkbox-row { display: flex; gap: .6rem; align-items: center; margin-top: .3rem; font-size: .85rem; font-weight: 400; }
 .checkbox-row input { flex: 0 0 auto; width: 17px; height: 17px; accent-color: var(--gold); }
-.accommodation-settings { margin-bottom: 1rem; }
-.accommodation-settings > .checkbox-row { align-self: end; min-height: 41px; }
-.accommodation-room-types { margin-top: .8rem; }
-.accommodation-room-type-fields { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(100px, .35fr) auto auto; gap: .8rem; align-items: end; }
-.accommodation-room-type-fields .checkbox-row { min-height: 41px; margin: 0; }
-.accommodation-room-type-fields .link-button { min-height: 41px; }
 .login-hint { color: var(--ink-soft); font-size: .82rem; }
 .notice-inline { padding: .7rem .95rem; border-radius: 12px; background: rgba(242, 199, 106, .18); font-size: .85rem; }
 
@@ -585,8 +568,7 @@ th { background: var(--paper-deep); font-size: .7rem; letter-spacing: .08em; tex
   .input-action { flex-direction: column; }
   .input-action .button { width: 100%; }
   .admin-login .login-card .button { margin-top: 1rem; }
-  .card-grid, .admin-actions, .wishlist-grid, .photo-actions, .message-grid, .field-grid, .accommodation-room-type-fields { grid-template-columns: 1fr; }
-  .accommodation-people { grid-template-columns: 1fr; }
+  .card-grid, .admin-actions, .wishlist-grid, .photo-actions, .message-grid, .field-grid { grid-template-columns: 1fr; }
   .feature-card { min-height: 160px; }
   .timeline-item { grid-template-columns: 75px 1fr; gap: 1rem; }
   .timeline-item time { width: 70px; height: 70px; font-size: 1rem; }
@@ -604,6 +586,24 @@ th { background: var(--paper-deep); font-size: .7rem; letter-spacing: .08em; tex
   /* Aufgaben und Packlisteneinträge stapeln statt in einer Zeile zu quetschen. */
   .planning-task, .packing-item { position: relative; flex-wrap: wrap; padding-right: 2.4rem; }
   .planning-task .field, .packing-item .field { flex: 1 1 100%; min-width: 0; }
+  .planning-task-status select { width: 100%; }
+  .planning-task > .icon-button, .packing-item > .icon-button { position: absolute; top: .35rem; right: 0; }
+  .planning-task .save-state, .packing-item .save-state { flex: 1 1 100%; min-width: 0; text-align: left; }
+  .planning-phase-head .save-state { flex: 1 1 100%; margin-left: 0; text-align: left; }
+  .planning-add { flex-wrap: wrap; }
+  .planning-add input { flex: 1 1 100%; }
+  .planning-add .button { width: 100%; }
+
+  /* Die Rollenschalter erzwingen sonst eine breitere Spalte als der Bildschirm. */
+  .stacked-form > *, .person-rows > * { min-width: 0; }
+  .person-row { flex-wrap: wrap; }
+  .person-row input[type='text'] { flex: 1 1 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
+  .motion-ready .reveal-up, .motion-ready .reveal-group > * { animation: none; opacity: 1; transform: none; }
+}
 
 /* Kacheln der Gäste-Startseite: nur Icon und Titel, kompakt, auch mobil zwei Spalten */
 .card-grid.feature-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; max-width: 760px; margin: 0 auto; }
@@ -628,21 +628,3 @@ th { background: var(--paper-deep); font-size: .7rem; letter-spacing: .08em; tex
 .scroll-hint:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
 @keyframes scroll-hint-bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(8px); } }
 @media (prefers-reduced-motion: reduce) { .scroll-hint { animation: none; } }
-  .planning-task-status select { width: 100%; }
-  .planning-task > .icon-button, .packing-item > .icon-button { position: absolute; top: .35rem; right: 0; }
-  .planning-task .save-state, .packing-item .save-state { flex: 1 1 100%; min-width: 0; text-align: left; }
-  .planning-phase-head .save-state { flex: 1 1 100%; margin-left: 0; text-align: left; }
-  .planning-add { flex-wrap: wrap; }
-  .planning-add input { flex: 1 1 100%; }
-  .planning-add .button { width: 100%; }
-
-  /* Die Rollenschalter erzwingen sonst eine breitere Spalte als der Bildschirm. */
-  .stacked-form > *, .person-rows > * { min-width: 0; }
-  .person-row { flex-wrap: wrap; }
-  .person-row input[type='text'] { flex: 1 1 100%; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
-  .motion-ready .reveal-up, .motion-ready .reveal-group > * { animation: none; opacity: 1; transform: none; }
-}
