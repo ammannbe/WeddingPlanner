@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node tests/check-project.mjs"
+    "test": "node tests/check-project.mjs",
+    "favicon": "node src/scripts/favicon.mjs"
   },
   "devDependencies": {
     "@fontsource/allura": "^5.3.0",
