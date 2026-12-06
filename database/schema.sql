@@ -25,6 +25,17 @@ CREATE TABLE IF NOT EXISTS guests (
     CONSTRAINT guests_group_fk FOREIGN KEY (group_id) REFERENCES guest_groups(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS auth_tokens (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    token_hash CHAR(64) NOT NULL UNIQUE,
+    role ENUM('guest', 'admin') NOT NULL,
+    group_id INT UNSIGNED NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    last_used_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY auth_tokens_role_used (role, last_used_at),
+    CONSTRAINT auth_tokens_group_fk FOREIGN KEY (group_id) REFERENCES guest_groups(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS rsvp_submissions (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     group_id INT UNSIGNED NOT NULL UNIQUE,

@@ -33,10 +33,12 @@ session_set_cookie_params([
     'samesite' => 'Lax',
 ]);
 ini_set('session.use_strict_mode', '1');
+ini_set('session.gc_maxlifetime', '2592000');
 ini_set('display_errors', '0');
 session_start();
 
 Security::sendHeaders();
 
 Database::migrate(APP_ROOT . '/database/schema.sql');
+Auth::bootRememberedLogin();
 date_default_timezone_set(event_timezone()->getName());

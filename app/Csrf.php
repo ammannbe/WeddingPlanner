@@ -6,6 +6,12 @@ final class Csrf
 {
     public static function token(): string
     {
+        // Mit Merk-Cookie hängt das Token nicht an der PHP-Session, damit offene Formulare auch nach einem
+        // Session-Verlust gültig bleiben.
+        $remember = Auth::rememberToken();
+        if ($remember !== null) {
+            return hash_hmac('sha256', 'csrf|' . $remember, Env::require('APP_SECRET'));
+        }
         if (empty($_SESSION['_csrf'])) {
             $_SESSION['_csrf'] = bin2hex(random_bytes(32));
         }

@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 final class Auth
 {
+    private const REMEMBER_COOKIE = 'hochzeit_remember';
+    /** Browser begrenzen die Laufzeit von Cookies auf rund 400 Tage; das Cookie wird deshalb bei Nutzung erneuert. */
+    private const REMEMBER_DAYS = 400;
+
     /** @return array<string, mixed>|null */
     public static function guestGroup(): ?array
     {
@@ -46,6 +50,7 @@ final class Auth
         $_SESSION['guest_group_id'] = (int) $groupId;
         // Eine normale Gastanmeldung darf nie eine Rückkehr in den Brautpaar-Bereich erben.
         unset($_SESSION['admin_authenticated'], $_SESSION['admin_impersonation']);
+        self::rememberLogin('guest', (int) $groupId);
         return true;
     }
 
@@ -77,6 +82,7 @@ final class Auth
         session_regenerate_id(true);
         $_SESSION['guest_group_id'] = (int) $group['id'];
         unset($_SESSION['admin_authenticated'], $_SESSION['admin_impersonation']);
+        self::rememberLogin('guest', (int) $group['id']);
         return true;
     }
 
@@ -159,12 +165,18 @@ final class Auth
         session_regenerate_id(true);
         $_SESSION['admin_authenticated'] = true;
         unset($_SESSION['guest_group_id']);
+        self::rememberLogin('admin', null);
         return true;
     }
 
     public static function setAdminPassword(string $password): void
     {
         set_content_setting(Settings::PASSWORD_KEY, password_hash($password, PASSWORD_DEFAULT));
+        // Ein neues Passwort meldet alle anderen Geräte des Brautpaars ab; das aktuelle Gerät bleibt angemeldet.
+        Database::connection()->exec("DELETE FROM auth_tokens WHERE role = 'admin'");
+        if (self::isAdmin()) {
+            self::rememberLogin('admin', null);
+        }
     }
 
     public static function requireAdmin(): void
@@ -177,11 +189,104 @@ final class Auth
 
     public static function logout(): void
     {
+        self::forgetRememberedLogin();
         $_SESSION = [];
         if (ini_get('session.use_cookies')) {
             $params = session_get_cookie_params();
             setcookie(session_name(), '', time() - 42000, $params['path'], $params['domain'], $params['secure'], $params['httponly']);
         }
         session_destroy();
+    }
+    /** Der Wert des Merk-Cookies, falls er wie ein gültiges Token aussieht. */
+    public static function rememberToken(): ?string
+    {
+        $token = $_COOKIE[self::REMEMBER_COOKIE] ?? null;
+        return is_string($token) && preg_match('/^[a-f0-9]{64}$/', $token) === 1 ? $token : null;
+    }
+
+    private static function setRememberCookie(string $value, int $expires): void
+    {
+        if (PHP_SAPI === 'cli' || headers_sent()) {
+            return;
+        }
+        $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+        setcookie(self::REMEMBER_COOKIE, $value, [
+            'expires' => $expires,
+            'path' => '/',
+            'secure' => $https,
+            'httponly' => true,
+            'samesite' => 'Lax',
+        ]);
+    }
+
+    /**
+     * Hält Geräte praktisch dauerhaft angemeldet, unabhängig von der PHP-Session (die der Server nach kurzer
+     * Zeit aufräumt). Jedes Gerät bekommt ein eigenes Token, beliebig viele Geräte pro Haushalt sind möglich.
+     */
+    public static function rememberLogin(string $role, ?int $groupId): void
+    {
+        self::forgetRememberedLogin();
+        $token = bin2hex(random_bytes(32));
+        $insert = Database::connection()->prepare(
+            'INSERT INTO auth_tokens (token_hash, role, group_id) VALUES (:token_hash, :role, :group_id)'
+        );
+        $insert->execute(['token_hash' => hash('sha256', $token), 'role' => $role, 'group_id' => $groupId]);
+        $_COOKIE[self::REMEMBER_COOKIE] = $token;
+        self::setRememberCookie($token, time() + self::REMEMBER_DAYS * 86400);
+
+        if (random_int(1, 50) === 1) {
+            Database::connection()->exec('DELETE FROM auth_tokens WHERE last_used_at < (NOW() - INTERVAL 2 YEAR)');
+        }
+    }
+
+    /** Stellt die Anmeldung aus dem Merk-Cookie wieder her, wenn die Session verloren ging, und erneuert das Cookie. */
+    public static function bootRememberedLogin(): void
+    {
+        $token = self::rememberToken();
+        if ($token === null) {
+            return;
+        }
+
+        $statement = Database::connection()->prepare(
+            'SELECT t.id, t.role, t.group_id, (t.last_used_at < (NOW() - INTERVAL 1 DAY)) AS stale,
+                    (g.id IS NOT NULL AND g.active = 1) AS group_active
+             FROM auth_tokens t LEFT JOIN guest_groups g ON g.id = t.group_id
+             WHERE t.token_hash = :token_hash'
+        );
+        $statement->execute(['token_hash' => hash('sha256', $token)]);
+        $row = $statement->fetch();
+        if (!$row || ($row['role'] === 'guest' && (int) $row['group_active'] !== 1)) {
+            if ($row) {
+                Database::connection()->prepare('DELETE FROM auth_tokens WHERE id = :id')->execute(['id' => $row['id']]);
+            }
+            self::setRememberCookie('', time() - 42000);
+            unset($_COOKIE[self::REMEMBER_COOKIE]);
+            return;
+        }
+
+        if (!self::isAdmin() && self::guestGroup() === null) {
+            if ($row['role'] === 'admin') {
+                $_SESSION['admin_authenticated'] = true;
+            } else {
+                $_SESSION['guest_group_id'] = (int) $row['group_id'];
+            }
+        }
+
+        if ((int) $row['stale'] === 1) {
+            Database::connection()->prepare('UPDATE auth_tokens SET last_used_at = NOW() WHERE id = :id')->execute(['id' => $row['id']]);
+            self::setRememberCookie($token, time() + self::REMEMBER_DAYS * 86400);
+        }
+    }
+
+    public static function forgetRememberedLogin(): void
+    {
+        $token = self::rememberToken();
+        if ($token === null) {
+            return;
+        }
+        Database::connection()->prepare('DELETE FROM auth_tokens WHERE token_hash = :token_hash')
+            ->execute(['token_hash' => hash('sha256', $token)]);
+        self::setRememberCookie('', time() - 42000);
+        unset($_COOKIE[self::REMEMBER_COOKIE]);
     }
 }
