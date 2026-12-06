@@ -18,7 +18,11 @@ final class Settings
             'partner_one' => ['label' => 'Name Partnerin oder Partner 1', 'group' => 'general', 'type' => 'text', 'max' => 190],
             'partner_two' => ['label' => 'Name Partnerin oder Partner 2', 'group' => 'general', 'type' => 'text', 'max' => 190],
             'timezone' => ['label' => 'Zeitzone', 'group' => 'general', 'type' => 'timezone'],
-            'change_contact' => ['label' => 'Kontakt für Änderungen', 'group' => 'general', 'type' => 'text', 'max' => 190, 'hint' => 'E-Mail-Adresse, die bei Infos und Anmeldung verlinkt wird.'],
+
+            'change_contact' => ['label' => 'E-Mail für Fragen zur An- und Abmeldung', 'group' => 'contact', 'type' => 'email', 'max' => 190, 'hint' => 'Wird bei Infos und Anmeldung verlinkt.'],
+            'toastmaster_names' => ['label' => 'Tafelmajor (Namen)', 'group' => 'contact', 'type' => 'text', 'max' => 190, 'hint' => 'Ansprechpersonen für Programm, Menü und Allergien.'],
+            'toastmaster_email' => ['label' => 'E-Mail Tafelmajor', 'group' => 'contact', 'type' => 'email', 'max' => 190],
+            'toastmaster_phone' => ['label' => 'Telefon Tafelmajor', 'group' => 'contact', 'type' => 'text', 'max' => 40],
 
             'wedding_at' => ['label' => 'Hochzeitstermin', 'group' => 'dates', 'type' => 'datetime'],
             'rsvp_closes_at' => ['label' => 'Anmeldeschluss', 'group' => 'dates', 'type' => 'datetime'],
@@ -49,6 +53,7 @@ final class Settings
     {
         return [
             'general' => 'Allgemein',
+            'contact' => 'Kontakt',
             'dates' => 'Termine und Freigaben',
             'accommodation' => 'Übernachtung',
             'photos' => 'Schnappschüsse',
@@ -164,6 +169,15 @@ final class Settings
 
                 case 'boolean':
                     $values[$key] = ($input[$key] ?? '') === '1' ? '1' : '0';
+                    break;
+
+                case 'email':
+                    $value = trim((string) ($input[$key] ?? ''));
+                    if ($value !== '' && (text_length($value) > ($definition['max'] ?? 190) || filter_var($value, FILTER_VALIDATE_EMAIL) === false)) {
+                        $errors[] = sprintf('%s ist keine gültige E-Mail-Adresse.', $definition['label']);
+                        break;
+                    }
+                    $values[$key] = $value;
                     break;
 
                 case 'url':

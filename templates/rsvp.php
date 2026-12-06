@@ -2,7 +2,6 @@
     <h1>An- oder Abmeldung</h1>
     <?php if (setting_datetime('rsvp_closes_at') !== null): ?><p class="deadline-badge"><span>Anmeldeschluss</span><strong><?= h(format_event_date(setting_datetime('rsvp_closes_at'))) ?></strong></p><?php endif; ?>
     <p><?= h(you('Bitte füllt die Angaben für jede Person aus.', 'Bitte fülle die Angaben aus.')) ?></p>
-    <p class="notice-inline"><?= h(you('Wir feiern unseren Tag bewusst im Kreis der Erwachsenen und bitten euch deshalb, ohne Kinder zu kommen. Danke für euer Verständnis, wir freuen uns sehr auf euch!', 'Wir feiern unseren Tag bewusst im Kreis der Erwachsenen und bitten dich deshalb, ohne Kinder zu kommen. Danke für dein Verständnis, wir freuen uns sehr auf dich!')) ?></p>
 </section>
 
 <form class="stack-form" action="/anmeldung" method="post">
@@ -50,6 +49,7 @@
     <?php endif; ?>
 
     <div class="submit-panel">
+        <p class="notice-inline"><?= h(you('Wir feiern unseren Tag bewusst im Kreis der Erwachsenen und bitten euch deshalb, ohne Kinder zu kommen. Danke für euer Verständnis, wir freuen uns sehr auf euch!', 'Wir feiern unseren Tag bewusst im Kreis der Erwachsenen und bitten dich deshalb, ohne Kinder zu kommen. Danke für dein Verständnis, wir freuen uns sehr auf dich!')) ?></p>
         <button class="button button-primary" type="submit">Anmeldung senden</button>
         <p><strong>Wichtig:</strong> Nach dem Absenden sind keine Änderungen mehr online möglich.</p>
     </div>

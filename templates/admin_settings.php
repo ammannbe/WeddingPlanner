@@ -57,6 +57,14 @@ $renderField = static function (array $field) use ($datetimeValue): void {
     </fieldset>
 
     <fieldset class="settings-group">
+        <legend><?= h($groups['contact']) ?></legend>
+        <p class="group-hint">Erscheint unten auf «Unser Tag» und «Anmeldung».</p>
+        <div class="field-grid">
+            <?php foreach (Settings::definitionsForGroup('contact') as $field) { $renderField($field); } ?>
+        </div>
+    </fieldset>
+
+    <fieldset class="settings-group">
         <legend><?= h($groups['accommodation']) ?></legend>
         <p class="group-hint">Auf der Anmeldeseite erscheint ein Hinweis zur Übernachtung. Die Gäste buchen direkt beim Hotel und erwähnen die Hochzeit.</p>
         <div class="field-grid accommodation-settings">

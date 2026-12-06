@@ -1,5 +1,4 @@
 <section class="page-heading reveal-up">
-    <p class="eyebrow">Ein paar Worte</p>
     <h1>Pinnwand</h1>
     <p><?= h(you('Hinterlasst uns', 'Hinterlasse uns')) ?> einen Glückwunsch, einen Spruch oder eine kleine Erinnerung. Wir entdecken alle Beiträge erst an unserem Hochzeitstag.</p>
 </section>
