@@ -1142,7 +1142,7 @@
     if (!supported) {
       if (isIos && !standalone) {
         card.hidden = false;
-        say('Auf dem iPhone zuerst die Seite als App speichern (siehe oben). Danach lassen sich Benachrichtigungen aktivieren.');
+        say('Auf dem iPhone zuerst als App speichern.');
       }
       return;
     }
@@ -1164,7 +1164,7 @@
         }
       }
       if (Notification.permission === 'denied') {
-        say('Benachrichtigungen sind in den Einstellungen deines Browsers blockiert.');
+        say('Im Browser blockiert.');
         toggle.hidden = true;
       }
     };
@@ -1194,7 +1194,7 @@
           subscription = null;
         } else {
           const permission = await Notification.requestPermission();
-          if (permission !== 'granted') { say('Ohne Erlaubnis können wir keine Benachrichtigungen senden.'); return; }
+          if (permission !== 'granted') { say('Ohne Erlaubnis nicht möglich.'); return; }
           subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(card.dataset.pushKey) });
           const json = subscription.toJSON();
           await post('/push/abonnieren', { endpoint: subscription.endpoint, p256dh: json.keys.p256dh, auth: json.keys.auth, notify_rsvp: rsvpBox?.checked ? '1' : '0' });
@@ -1215,7 +1215,7 @@
       test.disabled = true;
       try {
         const result = await post('/push/test', {});
-        say(result.sent > 0 ? `Testmeldung an ${result.sent} Gerät${result.sent === 1 ? '' : 'e'} gesendet.` : 'Es wurde keine Meldung zugestellt.');
+        say(result.sent > 0 ? `Testmeldung an ${result.sent} Gerät${result.sent === 1 ? '' : 'e'} gesendet.` : 'Nichts zugestellt.');
       } catch (error) { say(error.message); } finally { test.disabled = false; }
     });
   }

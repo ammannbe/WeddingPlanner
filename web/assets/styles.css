@@ -696,6 +696,11 @@ th { background: var(--paper-deep); font-size: .7rem; letter-spacing: .08em; tex
 .install-card .card-icon .icon { width: 34px; height: 34px; }
 .install-card h2 { margin: .6rem 0 .5rem; }
 .install-card p { color: var(--ink-soft); }
-.install-steps { display: inline-block; margin: .5rem 0 0; padding-left: 1.3rem; text-align: left; }
 .install-hint { margin-bottom: 0; }
 .install-card [hidden] { display: none !important; }
+
+/* Mehr Luft zwischen den Kacheln und den App-Karten; die Karten untereinander enger */
+.app-sections { display: grid; gap: 1.2rem; margin-top: clamp(4rem, 10vw, 6.5rem); }
+.app-sections .install-card { width: 100%; margin: 0 auto; }
+.install-card p { margin: .4rem 0 0; }
+.install-card .button { margin-top: .9rem; }

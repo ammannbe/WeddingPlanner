@@ -13,7 +13,9 @@
     <a class="feature-card" href="/menu"><span class="card-icon"><?= icon('cutlery') ?></span><h2>Hochzeitsmenü</h2></a>
 </section>
 
-<?php require APP_ROOT . '/templates/partials/install_app.php'; ?>
-<?php $pushAudience = 'guest'; require APP_ROOT . '/templates/partials/push_card.php'; ?>
+<div class="app-sections">
+    <?php require APP_ROOT . '/templates/partials/install_app.php'; ?>
+    <?php $pushAudience = 'guest'; require APP_ROOT . '/templates/partials/push_card.php'; ?>
+</div>
 
 <?= scroll_hint() ?>
