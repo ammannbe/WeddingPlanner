@@ -24,6 +24,48 @@ function redirect(string $path): never
     exit;
 }
 
+/**
+ * Sends the redirect to the client first and only then runs $work (e.g. mails and pushes), so the visitor never
+ * waits for slow third parties. Errors in $work are logged and never reach the client.
+ */
+function redirect_then(string $path, callable $work): never
+{
+    $body = '';
+    if (is_fetch_request()) {
+        header('Content-Type: application/json; charset=utf-8');
+        $body = (string) json_encode(['redirect' => url($path)]);
+    } else {
+        header('Location: ' . url($path), true, 303);
+    }
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        session_write_close();
+    }
+    ignore_user_abort(true);
+
+    if (function_exists('fastcgi_finish_request')) {
+        echo $body;
+        fastcgi_finish_request();
+    } else {
+        // Fallback without FPM: announce the exact length and close the connection, then flush.
+        if (!headers_sent()) {
+            header('Content-Length: ' . strlen($body));
+            header('Connection: close');
+        }
+        echo $body;
+        while (ob_get_level() > 0) {
+            ob_end_flush();
+        }
+        flush();
+    }
+
+    try {
+        $work();
+    } catch (Throwable $exception) {
+        error_log('redirect_then: ' . $exception->getMessage());
+    }
+    exit;
+}
+
 /** Erkennt Formularanfragen, die per fetch aus dem Brautpaar-Bereich ohne Seitenwechsel gesendet wurden. */
 function is_fetch_request(): bool
 {

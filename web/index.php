@@ -254,9 +254,9 @@ try {
             }
             throw $exception;
         }
-        Notifications::onRsvpSubmitted($group, $answers);
         flash('success', you('Eure Antwort wurde sicher gespeichert.', 'Deine Antwort wurde sicher gespeichert.'));
-        redirect('/anmeldung');
+        // The answer is saved; mails and pushes run after the response so they can neither delay nor break it.
+        redirect_then('/anmeldung', static fn () => Notifications::onRsvpSubmitted($group, $answers));
     }
 
     if ($path === '/wunschliste' && request_method() === 'GET') {

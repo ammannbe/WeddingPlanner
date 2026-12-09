@@ -91,6 +91,9 @@ assert(phpSource.includes('admin_password_hash'), 'Brautpaar-Passwort wird nicht
 assert(index.includes('Security::normalizeLogin'), 'Anmeldename der Haushalte wird nicht normalisiert');
 assert(index.includes('Auth::requireGuest'), 'Gastschutz fehlt');
 assert(index.includes('Auth::requireAdmin'), 'Brautpaar-Schutz fehlt');
+const helperSource = fs.readFileSync(path.join(root, 'app/helpers.php'), 'utf8');
+assert(helperSource.includes('fastcgi_finish_request') && /redirect_then\('\/anmeldung',[^;]*onRsvpSubmitted/.test(index) && !/^\s*Notifications::onRsvpSubmitted/m.test(index),
+  'Benachrichtigungen zur Anmeldung müssen nach der Antwort an den Gast laufen');
 assert(index.includes('FOR UPDATE'), 'Reservationslimit ist nicht gegen parallele Buchungen geschützt');
 
 const schema = fs.readFileSync(path.join(root, 'database/schema.sql'), 'utf8');
