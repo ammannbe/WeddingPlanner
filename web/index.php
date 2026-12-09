@@ -1207,6 +1207,27 @@ try {
             $values['bank_qr_svg'] = '';
         }
 
+        // A stored QR bill must never show outdated payment details: rebuild it when the bank data changes.
+        $qrNotice = '';
+        $bankKeys = ['bank_iban', 'bank_account_holders', 'bank_address'];
+        $bankChanged = false;
+        foreach ($bankKeys as $bankKey) {
+            if (array_key_exists($bankKey, $values) && trim((string) $values[$bankKey]) !== trim((string) setting($bankKey, ''))) {
+                $bankChanged = true;
+            }
+        }
+        if ($bankChanged && !isset($values['bank_qr_svg']) && trim((string) setting('bank_qr_svg', '')) !== '') {
+            $bank = [];
+            foreach ($bankKeys as $bankKey) {
+                $bank[$bankKey] = (string) ($values[$bankKey] ?? setting($bankKey, ''));
+            }
+            $qr = SwissQrBill::svg($bank['bank_iban'], $bank['bank_account_holders'], $bank['bank_address']);
+            $values['bank_qr_svg'] = isset($qr['error']) ? '' : (string) $qr['svg'];
+            $qrNotice = isset($qr['error'])
+                ? ' Die QR-Rechnung wurde entfernt, weil sie mit den neuen Bankangaben nicht erzeugt werden konnte.'
+                : ' Die QR-Rechnung wurde mit den neuen Bankangaben neu erzeugt.';
+        }
+
         $pdo = Database::connection();
         $pdo->beginTransaction();
         try {
@@ -1223,7 +1244,7 @@ try {
             throw $exception;
         }
         date_default_timezone_set(event_timezone()->getName());
-        flash('success', 'Die Einstellungen wurden gespeichert.');
+        flash('success', 'Die Einstellungen wurden gespeichert.' . $qrNotice);
         redirect('/brautpaar/einstellungen');
     }
 
