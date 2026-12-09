@@ -113,6 +113,17 @@ try {
 
     if ($path === '/logout' && request_method() === 'POST') {
         require_post();
+        // This device should no longer receive pushes for the account it is leaving.
+        $endpoint = trim((string) ($_POST['endpoint'] ?? ''));
+        if ($endpoint !== '') {
+            $own = Notifications::status($endpoint);
+            $logoutGroup = Auth::guestGroup();
+            $isCouple = Auth::isAdmin() || Auth::isImpersonating();
+            if ($own !== null && (($own['audience'] === 'couple' && $isCouple)
+                || ($own['audience'] === 'guest' && $logoutGroup !== null && (int) $own['group_id'] === (int) $logoutGroup['id']))) {
+                Notifications::unsubscribe($endpoint);
+            }
+        }
         Auth::logout();
         header('Location: /', true, 303);
         exit;

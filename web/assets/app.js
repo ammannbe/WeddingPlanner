@@ -1223,6 +1223,39 @@
     });
   }
 
+  /**
+   * Abmelden: Push-Abonnement dieses Geräts mitschicken (der Server löscht es) und die zwischengespeicherten
+   * Gästeseiten leeren, auch wenn die Seite nach einem harten Neuladen nicht vom Service-Worker gesteuert wird.
+   */
+  function initLogout() {
+    document.addEventListener('submit', (event) => {
+      const form = event.target;
+      if (event.defaultPrevented || !(form instanceof HTMLFormElement) || !form.classList.contains('logout-form') || form.dataset.loggingOut) return;
+      event.preventDefault();
+      form.dataset.loggingOut = '1';
+      const submit = () => HTMLFormElement.prototype.submit.call(form);
+      const prepare = (async () => {
+        if ('caches' in window) await caches.delete('pages').catch(() => {});
+        if (!('serviceWorker' in navigator)) return;
+        const registration = await navigator.serviceWorker.getRegistration();
+        if (!registration) return;
+        (registration.active || navigator.serviceWorker.controller)?.postMessage('clear-pages');
+        const subscription = await registration.pushManager?.getSubscription();
+        if (subscription) {
+          const field = document.createElement('input');
+          field.type = 'hidden';
+          field.name = 'endpoint';
+          field.value = subscription.endpoint;
+          form.append(field);
+          await subscription.unsubscribe().catch(() => {});
+        }
+      })().catch(() => {});
+      // Abmelden darf nie hängen bleiben: spätestens nach zwei Sekunden absenden.
+      Promise.race([prepare, new Promise((resolve) => setTimeout(resolve, 2000))]).then(submit);
+    });
+  }
+
+  initLogout();
   initInstall();
   initPush();
   initPwa();
