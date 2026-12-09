@@ -220,7 +220,7 @@ final class Notifications
      * Alle zeitgesteuerten Meldungen aus den Einstellungen. Der Schlüssel enthält das Datum, damit eine verschobene
      * Freigabe erneut ausgelöst wird.
      *
-     * @return array<int, array{key:string, fire:DateTimeImmutable, audience:string, title:string, body:array{0:string,1:string}, url:string, only_unanswered?:bool}>
+     * @return array<int, array{key:string, fire:DateTimeImmutable, audience:string, title:string, body:array{0:string,1:string}, url:string, only_unanswered?:bool, only_attending?:bool}>
      */
     public static function scheduledEvents(): array
     {
@@ -233,8 +233,8 @@ final class Notifications
         $morning = static fn (?DateTimeImmutable $day, string $modify): ?DateTimeImmutable => $day?->modify($modify)->setTime(9, 0);
 
         $wedding = setting_datetime('wedding_at');
-        $add('wedding-30d', $morning($wedding, '-30 days'), 'guest', 'Noch ein Monat', ['In einem Monat ist es soweit. Wir freuen uns auf euch!', 'In einem Monat ist es soweit. Wir freuen uns auf dich!'], '/willkommen');
-        $add('wedding-7d', $morning($wedding, '-7 days'), 'guest', 'Noch eine Woche', ['In einer Woche feiern wir. Wir freuen uns auf euch!', 'In einer Woche feiern wir. Wir freuen uns auf dich!'], '/willkommen');
+        $add('wedding-30d', $morning($wedding, '-30 days'), 'guest', 'Noch ein Monat', ['In einem Monat ist es soweit. Wir freuen uns auf euch!', 'In einem Monat ist es soweit. Wir freuen uns auf dich!'], '/willkommen', ['only_attending' => true]);
+        $add('wedding-7d', $morning($wedding, '-7 days'), 'guest', 'Noch eine Woche', ['In einer Woche feiern wir. Wir freuen uns auf euch!', 'In einer Woche feiern wir. Wir freuen uns auf dich!'], '/willkommen', ['only_attending' => true]);
 
         $closes = setting_datetime('rsvp_closes_at');
         $closesText = $closes !== null ? format_event_date($closes) : '';
@@ -281,9 +281,21 @@ final class Notifications
         $record = $pdo->prepare('INSERT IGNORE INTO push_deliveries (subscription_id, event_key, sent_at) VALUES (:id, :key, :sent_at)');
         $hasSubmission = $pdo->prepare('SELECT 1 FROM rsvp_submissions WHERE group_id = :group_id');
         $guestCount = $pdo->prepare('SELECT COUNT(*) FROM guests WHERE group_id = :group_id');
+        // Households that answered but where nobody comes do not get the countdown reminders.
+        $declinedAll = $pdo->prepare(
+            "SELECT 1 FROM rsvp_submissions rs
+             WHERE rs.group_id = :group_id
+               AND NOT EXISTS (SELECT 1 FROM rsvp_answers ra WHERE ra.submission_id = rs.id AND ra.attendance = 'yes')"
+        );
 
         $sent = 0;
-        foreach (self::subscriptions('1 = 1') as $subscription) {
+        // Deactivated households no longer receive scheduled messages.
+        $recipients = $pdo->query(
+            "SELECT ps.* FROM push_subscriptions ps
+             LEFT JOIN guest_groups gg ON gg.id = ps.group_id
+             WHERE ps.audience = 'couple' OR (ps.group_id IS NOT NULL AND gg.active = 1)"
+        )->fetchAll();
+        foreach ($recipients as $subscription) {
             $sentToday->execute(['id' => $subscription['id'], 'start' => $todayStart]);
             if ($sentToday->fetchColumn() !== false) {
                 continue;
@@ -300,6 +312,13 @@ final class Notifications
                     $closes = setting_datetime('rsvp_closes_at');
                     $hasSubmission->execute(['group_id' => (int) $subscription['group_id']]);
                     if ($subscription['group_id'] === null || $hasSubmission->fetchColumn() !== false || ($closes !== null && $now > $closes)) {
+                        continue;
+                    }
+                }
+
+                if (($event['only_attending'] ?? false) === true && $subscription['group_id'] !== null) {
+                    $declinedAll->execute(['group_id' => (int) $subscription['group_id']]);
+                    if ($declinedAll->fetchColumn() !== false) {
                         continue;
                     }
                 }

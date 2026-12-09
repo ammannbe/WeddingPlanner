@@ -33,11 +33,27 @@ try {
     $g1 = $group('Familie A', 2);
     $g2 = $group('Einzelperson B', 1);
     $g3 = $group('Tafelmajor C', 1);
-    $pdo->prepare('INSERT INTO rsvp_submissions (group_id) VALUES (:g)')->execute(['g' => $g2]);
+    $answer = static function (int $groupId, string $attendance) use ($pdo): void {
+        $pdo->prepare('INSERT INTO rsvp_submissions (group_id) VALUES (:g)')->execute(['g' => $groupId]);
+        $submissionId = (int) $pdo->lastInsertId();
+        $guests = $pdo->prepare('SELECT id FROM guests WHERE group_id = :g');
+        $guests->execute(['g' => $groupId]);
+        foreach ($guests->fetchAll(PDO::FETCH_COLUMN) as $guestId) {
+            $pdo->prepare('INSERT INTO rsvp_answers (submission_id, guest_id, attendance) VALUES (:s, :g, :a)')
+                ->execute(['s' => $submissionId, 'g' => (int) $guestId, 'a' => $attendance]);
+        }
+    };
+    $answer($g2, 'yes');
+    $g4 = $group('Absage D', 2);
+    $answer($g4, 'no');
+    $g5 = $group('Inaktiv E', 1);
+    $pdo->prepare('UPDATE guest_groups SET active = 0 WHERE id = :g')->execute(['g' => $g5]);
     $s1 = $sub('guest', $g1);
     $s2 = $sub('guest', $g2);
     $s3 = $sub('couple', null);
     $s4 = $sub('guest', $g3, 1);
+    $sub('guest', $g4); // answered, nobody attends: no countdown reminders
+    $sub('guest', $g5); // deactivated household: no scheduled messages
 
     $calls = [];
     $status = 201;
