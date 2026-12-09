@@ -435,6 +435,18 @@ function map_link(string $value): string
     );
 }
 
+/**
+ * Neutralises spreadsheet formulas in CSV cells (CSV injection): text starting with = + - @, a tab or a carriage
+ * return, also after leading whitespace, gets a leading single quote. Plain numbers stay untouched.
+ */
+function csv_safe_cell(mixed $value): mixed
+{
+    if (!is_string($value) || preg_match('/^-?\d+(?:[.,]\d+)?$/', $value) === 1) {
+        return $value;
+    }
+    return preg_match('/^[\s]*[=+\-@\t\r]/u', $value) === 1 ? "'" . $value : $value;
+}
+
 function text_length(string $value): int
 {
     return mb_strlen($value, 'UTF-8');

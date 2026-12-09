@@ -15,6 +15,11 @@ try {
     $results['ipv4_mapped'] = Security::clientAddress('::ffff:192.0.2.7') === '192.0.2.7' ? 1 : 0;
     $results['ipv4_unchanged'] = Security::clientAddress('192.0.2.7') === '192.0.2.7' ? 1 : 0;
 
+    // CSV cells cannot start a spreadsheet formula.
+    $results['csv_formula_prefixed'] = csv_safe_cell('=1+1') === "'=1+1" && csv_safe_cell('@SUM(A1)') === "'@SUM(A1)"
+        && csv_safe_cell("\t=1") === "'\t=1" && csv_safe_cell("\r+1") === "'\r+1" && csv_safe_cell('  -x') === "'  -x" ? 1 : 0;
+    $results['csv_plain_untouched'] = csv_safe_cell('Familie') === 'Familie' && csv_safe_cell('-12.50') === '-12.50' && csv_safe_cell(5) === 5 ? 1 : 0;
+
     $pdo->beginTransaction();
     $_SERVER['REMOTE_ADDR'] = '2001:db8:' . dechex(random_int(1, 65000)) . ':1::' . dechex(random_int(1, 65000));
     $scope = 'test-' . bin2hex(random_bytes(4));

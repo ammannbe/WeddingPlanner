@@ -1985,7 +1985,7 @@ function sendCsv(string $filename, array $headers, array $rows): never
     $output = fopen('php://output', 'wb');
     fputcsv($output, $headers, ';');
     foreach ($rows as $row) {
-        fputcsv($output, $row, ';');
+        fputcsv($output, array_map('csv_safe_cell', $row), ';');
     }
     fclose($output);
     exit;
