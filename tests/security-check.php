@@ -46,9 +46,24 @@ try {
     $count->execute(['scope' => $scope2]);
     $results['success_keeps_failures'] = (int) $count->fetchColumn() === 5 ? 1 : 0;
 
+    // A password change logs out other admin sessions but keeps the current one.
+    $password = bin2hex(random_bytes(16));
+    set_content_setting(Settings::PASSWORD_KEY, password_hash($password, PASSWORD_DEFAULT));
+    $_SESSION = [];
+    $results['admin_login'] = Auth::loginAdmin($password) && Auth::isAdmin() ? 1 : 0;
+    $otherDevice = $_SESSION;
+    Auth::setAdminPassword(bin2hex(random_bytes(16)));
+    $results['current_device_stays_admin'] = Auth::isAdmin() ? 1 : 0;
+    $_SESSION = $otherDevice;
+    $results['other_device_logged_out'] = !Auth::isAdmin() ? 1 : 0;
+    $_SESSION = [];
+
     $pdo->rollBack();
+    reset_content_setting_cache();
 } catch (Throwable $exception) {
     if ($pdo->inTransaction()) { $pdo->rollBack(); }
+    reset_content_setting_cache();
+    $_SESSION = [];
     $results['exception'] = 0;
     fwrite(STDERR, $exception->getMessage() . ' @ ' . $exception->getFile() . ':' . $exception->getLine() . PHP_EOL);
 }
