@@ -137,6 +137,9 @@ const withVersion = (url) => `${url}?v=${version}`;
 const manifestFile = path.join(outDir, 'site.webmanifest');
 const manifest = JSON.parse(fs.readFileSync(manifestFile, 'utf8'));
 manifest.icons.forEach((icon) => (icon.src = withVersion(icon.src)));
+// The padded icons also work unmasked; without a "any" entry some browsers and install prompts find no usable icon.
+manifest.icons = manifest.icons.flatMap((icon) =>
+  icon.purpose === 'maskable' ? [{ ...icon, purpose: 'any' }, icon] : [icon]);
 // Project-specific PWA fields (start_url, scope, ...) live in src/manifest-extra.json and survive regeneration.
 const extraFile = path.join(project, 'src', 'manifest-extra.json');
 if (fs.existsSync(extraFile)) Object.assign(manifest, JSON.parse(fs.readFileSync(extraFile, 'utf8')));

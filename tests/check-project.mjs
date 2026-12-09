@@ -123,6 +123,9 @@ const layoutTemplate = fs.readFileSync(path.join(root, 'templates/layout.php'), 
 const swSource = fs.readFileSync(path.join(root, 'web/sw.js'), 'utf8');
 assert(layoutTemplate.includes('/assets/styles.css?v=<?= h(asset_version()) ?>">'), 'Die CSS-URL muss die Asset-Version genau einmal enthalten');
 assert(/credentials: 'omit'/.test(swSource) && !/'\/offline',\s*\]/.test(swSource), 'Die Offline-Seite muss ohne Cookies zwischengespeichert werden');
+const manifestIcons = JSON.parse(fs.readFileSync(path.join(root, 'web/site.webmanifest'), 'utf8')).icons || [];
+assert(manifestIcons.some((icon) => String(icon.purpose || 'any').split(' ').includes('any'))
+  && manifestIcons.some((icon) => String(icon.purpose || '').split(' ').includes('maskable')), 'Manifest-Icons brauchen die Zwecke any und maskable');
 assert(fs.existsSync(path.join(root, 'src/manifest-extra.json')) && appScript.includes('beforeinstallprompt'), 'PWA-Manifest oder Install-Hinweis fehlt');
 for (const file of ['app/Notifications.php', 'app/WebPush.php', 'app/Mailer.php', 'bin/notify.php', 'bin/generate-vapid-keys.php', 'tests/webpush-check.php', 'tests/notifications-check.php']) assert(fs.existsSync(path.join(root, file)), `Fehlende Datei: ${file}`);
 assert(schema.includes('CREATE TABLE IF NOT EXISTS push_subscriptions') && schema.includes('CREATE TABLE IF NOT EXISTS push_deliveries'), 'Push-Tabellen fehlen im Schema');
