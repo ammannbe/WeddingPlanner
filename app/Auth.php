@@ -31,7 +31,7 @@ final class Auth
 
     public static function loginGuest(string $name): bool
     {
-        if (Security::isRateLimited('guest')) {
+        if (!Security::beginAttempt('guest')) {
             return false;
         }
 
@@ -46,7 +46,7 @@ final class Auth
             return false;
         }
 
-        Security::clearFailures('guest');
+        Security::releaseAttempt('guest');
         session_regenerate_id(true);
         $_SESSION['guest_group_id'] = (int) $groupId;
         // Eine normale Gastanmeldung darf nie eine Rückkehr in den Brautpaar-Bereich erben.
@@ -65,7 +65,7 @@ final class Auth
     /** Meldet einen Haushalt über seinen Login-Link an. */
     public static function loginGuestByLink(int $groupId, string $signature): bool
     {
-        if (Security::isRateLimited('guest')) {
+        if (!Security::beginAttempt('guest')) {
             return false;
         }
 
@@ -79,7 +79,7 @@ final class Auth
             return false;
         }
 
-        Security::clearFailures('guest');
+        Security::releaseAttempt('guest');
         session_regenerate_id(true);
         $_SESSION['guest_group_id'] = (int) $group['id'];
         unset($_SESSION['admin_authenticated'], $_SESSION['admin_impersonation']);
@@ -152,7 +152,7 @@ final class Auth
 
     public static function loginAdmin(string $password): bool
     {
-        if (Security::isRateLimited('admin')) {
+        if (!Security::beginAttempt('admin')) {
             return false;
         }
 

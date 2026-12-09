@@ -465,6 +465,11 @@ try {
         $new = (string) ($_POST['new_password'] ?? '');
         $repeat = (string) ($_POST['new_password_repeat'] ?? '');
 
+        // Same limit as the couple login, so a stolen session cannot be used to guess the password.
+        if (Security::isRateLimited('admin') || !Security::beginAttempt('admin')) {
+            flash('error', 'Zu viele Versuche. Bitte später erneut versuchen.');
+            redirect('/brautpaar/dashboard');
+        }
         if (!password_verify($current, Auth::adminPasswordHash())) {
             Security::recordFailure('admin');
             flash('error', 'Das aktuelle Passwort stimmt nicht.');
