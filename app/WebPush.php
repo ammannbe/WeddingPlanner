@@ -149,7 +149,7 @@ final class WebPush
 
     /**
      * Sendet eine Nachricht. Rückgabe: HTTP-Status des Push-Dienstes (201 = angenommen, 404/410 = Abonnement ungültig,
-     * 0 = Verbindungsfehler).
+     * 0 = Verbindungsfehler oder keine VAPID-Schlüssel; zählt nie als Fehler des Abonnements).
      *
      * @param array{endpoint:string, p256dh:string, auth:string} $subscription
      */

@@ -15,6 +15,9 @@ final class Notifications
     private const SEND_UNTIL_HOUR = 21;
     /** So lange nach dem geplanten Zeitpunkt wird eine Meldung noch nachgeholt (z. B. bei Verschiebung auf den nächsten Tag). */
     private const GRACE_HOURS = 72;
+    /** A subscription is removed after this many client errors in a row, unless it worked within the grace days. */
+    private const MAX_FAILURES = 8;
+    private const FAILURE_GRACE_DAYS = 7;
 
     /** @var (callable(array, string): int)|null Ersatz für den Versand (Tests) */
     private static $sender = null;
@@ -81,6 +84,10 @@ final class Notifications
     /** @param array<string, mixed> $subscription @param array{title:string, body:string, url?:string, tag?:string} $message */
     public static function deliver(array $subscription, array $message): bool
     {
+        // Without VAPID keys nothing can be sent; that must never count against a subscription.
+        if (self::$sender === null && !WebPush::isConfigured()) {
+            return false;
+        }
         try {
             $payload = json_encode($message, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
             $status = self::$sender !== null ? (self::$sender)($subscription, $payload) : WebPush::send($subscription, $payload);
@@ -96,9 +103,15 @@ final class Notifications
         }
         if ($status === 404 || $status === 410) {
             $pdo->prepare('DELETE FROM push_subscriptions WHERE id = :id')->execute(['id' => $subscription['id']]);
-        } else {
-            $pdo->prepare('UPDATE push_subscriptions SET failures = failures + 1 WHERE id = :id')->execute(['id' => $subscription['id']]);
-            $pdo->exec('DELETE FROM push_subscriptions WHERE failures >= 8');
+        } elseif ($status >= 400 && $status < 500 && $status !== 429) {
+            // Only real client errors count. Network errors (0), server errors (5xx) and rate limits (429) are
+            // transient and must not cost a device its subscription.
+            $pdo->prepare('UPDATE push_subscriptions SET failures = LEAST(failures + 1, 255) WHERE id = :id')->execute(['id' => $subscription['id']]);
+            $pdo->prepare(
+                'DELETE FROM push_subscriptions
+                 WHERE id = :id AND failures >= ' . self::MAX_FAILURES . '
+                   AND COALESCE(last_success_at, created_at) < NOW() - INTERVAL ' . self::FAILURE_GRACE_DAYS . ' DAY'
+            )->execute(['id' => $subscription['id']]);
         }
         return false;
     }

@@ -104,6 +104,20 @@ try {
     $gone = (int) $pdo->query('SELECT COUNT(*) FROM push_subscriptions WHERE id = ' . $s3)->fetchColumn();
     $results['gone_subscription_removed'] = $gone === 0 ? 1 : 0;
 
+    // 7. Transient errors never count, client errors only remove long-failing subscriptions
+    $failures = static fn (int $id): ?int => ($v = $pdo->query('SELECT failures FROM push_subscriptions WHERE id = ' . $id)->fetchColumn()) === false ? null : (int) $v;
+    $s5 = $sub('couple', null);
+    foreach ([0, 500, 503, 429] as $transient) { $status = $transient; Notifications::pushToCouple(['title' => 't', 'body' => 'b']); }
+    $results['transient_not_counted'] = $failures($s5) === 0 ? 1 : 0;
+    $status = 400; Notifications::pushToCouple(['title' => 't', 'body' => 'b']);
+    $results['client_error_counted'] = $failures($s5) === 1 ? 1 : 0;
+    $pdo->exec('UPDATE push_subscriptions SET failures = 7, last_success_at = NOW() - INTERVAL 1 DAY WHERE id = ' . $s5);
+    Notifications::pushToCouple(['title' => 't', 'body' => 'b']);
+    $results['recent_success_kept'] = $failures($s5) === 8 ? 1 : 0;
+    $pdo->exec('UPDATE push_subscriptions SET last_success_at = NOW() - INTERVAL 30 DAY WHERE id = ' . $s5);
+    Notifications::pushToCouple(['title' => 't', 'body' => 'b']);
+    $results['stale_failing_removed'] = $failures($s5) === null ? 1 : 0;
+
     $pdo->rollBack();
     reset_content_setting_cache();
 } catch (Throwable $exception) {
