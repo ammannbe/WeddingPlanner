@@ -17,13 +17,20 @@ const PRECACHE = [
   '/assets/watercolor-right.svg',
   '/favicon.svg',
   '/web-app-manifest-192x192.png',
-  '/offline',
 ];
+/* Die Offline-Seite wird ohne Cookies geladen, damit sie nie Daten eines angemeldeten Haushalts enthält. */
+const OFFLINE_URL = '/offline';
 /* Diese Pfade gehen immer direkt ans Netz: Brautpaar-Bereich, An- und Abmeldung, Downloads. */
 const NETWORK_ONLY = [/^\/brautpaar/, /^\/login/, /^\/logout/, /^\/einladung\//, /^\/push\//, /^\/menu\.pdf/, /^\/bank-qr\.svg/, /^\/sw\.js/];
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(STATIC_CACHE).then((cache) => cache.addAll(PRECACHE)).then(() => self.skipWaiting()));
+  event.waitUntil((async () => {
+    const cache = await caches.open(STATIC_CACHE);
+    await cache.addAll(PRECACHE);
+    const offline = await fetch(new Request(OFFLINE_URL, { credentials: 'omit', cache: 'no-store' }));
+    if (offline.ok) await cache.put(OFFLINE_URL, offline);
+    await self.skipWaiting();
+  })());
 });
 
 self.addEventListener('activate', (event) => {
@@ -62,12 +69,20 @@ self.addEventListener('fetch', (event) => {
   }
 });
 
+/* Exakte Treffer (gleiche Version) kommen aus dem Cache. Sonst zuerst das Netz, damit nach einem Update nie eine
+ * ältere Datei mit anderer Version ausgeliefert wird; die ältere Version gibt es nur offline als Notlösung. */
 async function cacheFirst(request) {
-  const cached = await caches.match(request, { ignoreSearch: false }) || await caches.match(request, { ignoreSearch: true });
+  const cached = await caches.match(request);
   if (cached) return cached;
-  const response = await fetch(request);
-  if (response.ok) (await caches.open(STATIC_CACHE)).put(request, response.clone());
-  return response;
+  try {
+    const response = await fetch(request);
+    if (response.ok) (await caches.open(STATIC_CACHE)).put(request, response.clone());
+    return response;
+  } catch (error) {
+    const fallback = await caches.match(request, { ignoreSearch: true });
+    if (fallback) return fallback;
+    throw error;
+  }
 }
 
 async function networkFirst(request, event) {
@@ -82,7 +97,7 @@ async function networkFirst(request, event) {
   } catch (_) {
     const cached = await caches.match(request, { cacheName: PAGE_CACHE });
     if (cached) return cached;
-    return (await caches.match('/offline')) || new Response('Offline', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+    return (await caches.match(OFFLINE_URL, { cacheName: STATIC_CACHE })) || new Response('Offline', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
   }
 }
 

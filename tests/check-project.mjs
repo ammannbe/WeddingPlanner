@@ -119,6 +119,10 @@ assert(appScript.includes('initWishlistAdmin') && index.includes('/brautpaar/wun
 const authSource = fs.readFileSync(path.join(root, 'app/Auth.php'), 'utf8');
 assert(schema.includes('CREATE TABLE IF NOT EXISTS auth_tokens') && authSource.includes('bootRememberedLogin') && authSource.includes('forgetRememberedLogin'), 'Dauerhafte Anmeldung über auth_tokens fehlt');
 assert(fs.existsSync(path.join(root, 'web/sw.js')) && index.includes("'/offline'") && appScript.includes('serviceWorker.register'), 'Service-Worker und Offline-Seite fehlen');
+const layoutTemplate = fs.readFileSync(path.join(root, 'templates/layout.php'), 'utf8');
+const swSource = fs.readFileSync(path.join(root, 'web/sw.js'), 'utf8');
+assert(layoutTemplate.includes('/assets/styles.css?v=<?= h(asset_version()) ?>">'), 'Die CSS-URL muss die Asset-Version genau einmal enthalten');
+assert(/credentials: 'omit'/.test(swSource) && !/'\/offline',\s*\]/.test(swSource), 'Die Offline-Seite muss ohne Cookies zwischengespeichert werden');
 assert(fs.existsSync(path.join(root, 'src/manifest-extra.json')) && appScript.includes('beforeinstallprompt'), 'PWA-Manifest oder Install-Hinweis fehlt');
 for (const file of ['app/Notifications.php', 'app/WebPush.php', 'app/Mailer.php', 'bin/notify.php', 'bin/generate-vapid-keys.php', 'tests/webpush-check.php', 'tests/notifications-check.php']) assert(fs.existsSync(path.join(root, file)), `Fehlende Datei: ${file}`);
 assert(schema.includes('CREATE TABLE IF NOT EXISTS push_subscriptions') && schema.includes('CREATE TABLE IF NOT EXISTS push_deliveries'), 'Push-Tabellen fehlen im Schema');
