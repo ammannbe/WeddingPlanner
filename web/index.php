@@ -590,7 +590,9 @@ try {
         foreach ($locations as $location) {
             $byId[(string) ($location['id'] ?? '')] = $location;
         }
-        if (array_diff($orderedIds, array_keys($byId)) !== [] || count($orderedIds) !== count($byId)) {
+        // Exactly the existing IDs, each once; a repeated ID would otherwise silently drop another location.
+        if (array_diff($orderedIds, array_keys($byId)) !== [] || count($orderedIds) !== count($byId)
+            || count(array_unique($orderedIds)) !== count($orderedIds)) {
             http_response_code(422);
             echo json_encode(['error' => 'Die Reihenfolge ist nicht gültig.']);
             exit;
