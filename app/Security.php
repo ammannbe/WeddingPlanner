@@ -12,16 +12,43 @@ final class Security
         return mb_strtolower($value, 'UTF-8');
     }
 
-    public static function clientIdentifier(string $scope): string
+    private const MAX_ATTEMPTS = 8;
+    private const WINDOW_MINUTES = 15;
+    private const BLOCK_MINUTES = 30;
+
+    /**
+     * Client key for rate limiting. IPv6 addresses are grouped by their /64 prefix, because a single
+     * connection usually controls a whole /64 and could otherwise rotate addresses freely.
+     */
+    public static function clientAddress(?string $ip = null): string
     {
-        $ip = $_SERVER['REMOTE_ADDR'] ?? 'unknown';
-        return hash_hmac('sha256', $scope . '|' . $ip, Env::require('APP_SECRET'));
+        $ip = $ip ?? (string) ($_SERVER['REMOTE_ADDR'] ?? 'unknown');
+        if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) === false) {
+            return $ip;
+        }
+        $packed = inet_pton($ip);
+        if ($packed === false || strlen($packed) !== 16) {
+            return $ip;
+        }
+        // IPv4-mapped IPv6 (::ffff:a.b.c.d) is treated as the plain IPv4 address.
+        if (substr($packed, 0, 12) === str_repeat("\0", 10) . "\xff\xff") {
+            return (string) inet_ntop(substr($packed, 12));
+        }
+        return inet_ntop(substr($packed, 0, 8) . str_repeat("\0", 8)) . '/64';
     }
 
-    public static function isRateLimited(string $scope, int $maxAttempts = 8): bool
+    public static function clientIdentifier(string $scope): string
+    {
+        return hash_hmac('sha256', $scope . '|' . self::clientAddress(), Env::require('APP_SECRET'));
+    }
+
+    /** Read-only check whether the client is currently blocked or has used up its attempts. */
+    public static function isRateLimited(string $scope, int $maxAttempts = self::MAX_ATTEMPTS): bool
     {
         $statement = Database::connection()->prepare(
-            'SELECT attempt_count, window_started, blocked_until
+            'SELECT attempt_count,
+                    (blocked_until IS NOT NULL AND blocked_until > UTC_TIMESTAMP()) AS blocked,
+                    (window_started > UTC_TIMESTAMP() - INTERVAL ' . self::WINDOW_MINUTES . ' MINUTE) AS window_open
              FROM login_attempts WHERE scope = :scope AND identifier_hash = :identifier_hash'
         );
         $statement->execute([
@@ -33,50 +60,66 @@ final class Security
             return false;
         }
 
-        $now = new DateTimeImmutable('now', new DateTimeZone('UTC'));
-        if (!empty($row['blocked_until']) && new DateTimeImmutable($row['blocked_until'], new DateTimeZone('UTC')) > $now) {
-            return true;
-        }
-
-        $window = new DateTimeImmutable($row['window_started'], new DateTimeZone('UTC'));
-        return $window > $now->modify('-15 minutes') && (int) $row['attempt_count'] >= $maxAttempts;
+        return (int) $row['blocked'] === 1
+            || ((int) $row['window_open'] === 1 && (int) $row['attempt_count'] >= $maxAttempts);
     }
 
-    public static function recordFailure(string $scope): void
+    /**
+     * Reserves one login attempt atomically before the credentials are checked, so parallel requests
+     * cannot exceed the limit. Returns false when the client is blocked or out of attempts.
+     */
+    public static function beginAttempt(string $scope, int $maxAttempts = self::MAX_ATTEMPTS): bool
     {
         $pdo = Database::connection();
         $identifier = self::clientIdentifier($scope);
+        // Every assignment only reads columns that are assigned later (or not at all), so the result
+        // is the same with MySQL's left-to-right and MariaDB's simultaneous assignment.
+        $expired = '(window_started <= UTC_TIMESTAMP() - INTERVAL ' . self::WINDOW_MINUTES . ' MINUTE
+                     AND (blocked_until IS NULL OR blocked_until <= UTC_TIMESTAMP()))';
+        $pdo->prepare(
+            'INSERT INTO login_attempts (scope, identifier_hash, attempt_count, window_started)
+             VALUES (:scope, :identifier_hash, 1, UTC_TIMESTAMP())
+             ON DUPLICATE KEY UPDATE
+                attempt_count = IF(' . $expired . ', 1, LEAST(attempt_count + 1, 65000)),
+                window_started = IF(' . $expired . ', UTC_TIMESTAMP(), window_started)'
+        )->execute(['scope' => $scope, 'identifier_hash' => $identifier]);
+
         $select = $pdo->prepare(
-            'SELECT id, attempt_count, window_started FROM login_attempts
-             WHERE scope = :scope AND identifier_hash = :identifier_hash'
+            'SELECT attempt_count, (blocked_until IS NOT NULL AND blocked_until > UTC_TIMESTAMP()) AS blocked
+             FROM login_attempts WHERE scope = :scope AND identifier_hash = :identifier_hash'
         );
         $select->execute(['scope' => $scope, 'identifier_hash' => $identifier]);
         $row = $select->fetch();
-        $now = new DateTimeImmutable('now', new DateTimeZone('UTC'));
+        return $row !== false && (int) $row['blocked'] === 0 && (int) $row['attempt_count'] <= $maxAttempts;
+    }
 
-        if (!$row) {
-            $insert = $pdo->prepare(
-                'INSERT INTO login_attempts (scope, identifier_hash, attempt_count, window_started)
-                 VALUES (:scope, :identifier_hash, 1, UTC_TIMESTAMP())'
-            );
-            $insert->execute(['scope' => $scope, 'identifier_hash' => $identifier]);
-            return;
-        }
+    /** Marks a reserved attempt as failed; reaching the limit blocks the client for 30 minutes. */
+    public static function recordFailure(string $scope, int $maxAttempts = self::MAX_ATTEMPTS): void
+    {
+        Database::connection()->prepare(
+            'UPDATE login_attempts
+             SET blocked_until = IF(attempt_count >= :max_attempts,
+                                    UTC_TIMESTAMP() + INTERVAL ' . self::BLOCK_MINUTES . ' MINUTE, blocked_until)
+             WHERE scope = :scope AND identifier_hash = :identifier_hash'
+        )->execute([
+            'max_attempts' => $maxAttempts,
+            'scope' => $scope,
+            'identifier_hash' => self::clientIdentifier($scope),
+        ]);
+    }
 
-        $windowStarted = new DateTimeImmutable($row['window_started'], new DateTimeZone('UTC'));
-        $attempts = $windowStarted <= $now->modify('-15 minutes') ? 1 : ((int) $row['attempt_count'] + 1);
-        $blockedUntil = $attempts >= 8 ? $now->modify('+30 minutes')->format('Y-m-d H:i:s') : null;
-
-        $update = $pdo->prepare(
-            'UPDATE login_attempts SET attempt_count = :attempt_count,
-             window_started = CASE WHEN :reset_window = 1 THEN UTC_TIMESTAMP() ELSE window_started END,
-             blocked_until = :blocked_until WHERE id = :id'
-        );
-        $update->execute([
-            'attempt_count' => $attempts,
-            'reset_window' => $windowStarted <= $now->modify('-15 minutes') ? 1 : 0,
-            'blocked_until' => $blockedUntil,
-            'id' => (int) $row['id'],
+    /**
+     * Gives a reserved attempt back after a successful login without forgetting earlier failures,
+     * so a valid login cannot be used to reset the counter while guessing other names.
+     */
+    public static function releaseAttempt(string $scope): void
+    {
+        Database::connection()->prepare(
+            'UPDATE login_attempts SET attempt_count = GREATEST(CAST(attempt_count AS SIGNED) - 1, 0)
+             WHERE scope = :scope AND identifier_hash = :identifier_hash'
+        )->execute([
+            'scope' => $scope,
+            'identifier_hash' => self::clientIdentifier($scope),
         ]);
     }
 

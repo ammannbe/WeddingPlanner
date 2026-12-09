@@ -15,6 +15,9 @@ final class Notifications
     private const SEND_UNTIL_HOUR = 21;
     /** So lange nach dem geplanten Zeitpunkt wird eine Meldung noch nachgeholt (z. B. bei Verschiebung auf den nächsten Tag). */
     private const GRACE_HOURS = 72;
+    /** A subscription is removed after this many client errors in a row, unless it worked within the grace days. */
+    private const MAX_FAILURES = 8;
+    private const FAILURE_GRACE_DAYS = 7;
 
     /** @var (callable(array, string): int)|null Ersatz für den Versand (Tests) */
     private static $sender = null;
@@ -81,6 +84,10 @@ final class Notifications
     /** @param array<string, mixed> $subscription @param array{title:string, body:string, url?:string, tag?:string} $message */
     public static function deliver(array $subscription, array $message): bool
     {
+        // Without VAPID keys nothing can be sent; that must never count against a subscription.
+        if (self::$sender === null && !WebPush::isConfigured()) {
+            return false;
+        }
         try {
             $payload = json_encode($message, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
             $status = self::$sender !== null ? (self::$sender)($subscription, $payload) : WebPush::send($subscription, $payload);
@@ -96,9 +103,15 @@ final class Notifications
         }
         if ($status === 404 || $status === 410) {
             $pdo->prepare('DELETE FROM push_subscriptions WHERE id = :id')->execute(['id' => $subscription['id']]);
-        } else {
-            $pdo->prepare('UPDATE push_subscriptions SET failures = failures + 1 WHERE id = :id')->execute(['id' => $subscription['id']]);
-            $pdo->exec('DELETE FROM push_subscriptions WHERE failures >= 8');
+        } elseif ($status >= 400 && $status < 500 && $status !== 429) {
+            // Only real client errors count. Network errors (0), server errors (5xx) and rate limits (429) are
+            // transient and must not cost a device its subscription.
+            $pdo->prepare('UPDATE push_subscriptions SET failures = LEAST(failures + 1, 255) WHERE id = :id')->execute(['id' => $subscription['id']]);
+            $pdo->prepare(
+                'DELETE FROM push_subscriptions
+                 WHERE id = :id AND failures >= ' . self::MAX_FAILURES . '
+                   AND COALESCE(last_success_at, created_at) < NOW() - INTERVAL ' . self::FAILURE_GRACE_DAYS . ' DAY'
+            )->execute(['id' => $subscription['id']]);
         }
         return false;
     }
@@ -207,7 +220,7 @@ final class Notifications
      * Alle zeitgesteuerten Meldungen aus den Einstellungen. Der Schlüssel enthält das Datum, damit eine verschobene
      * Freigabe erneut ausgelöst wird.
      *
-     * @return array<int, array{key:string, fire:DateTimeImmutable, audience:string, title:string, body:array{0:string,1:string}, url:string, only_unanswered?:bool}>
+     * @return array<int, array{key:string, fire:DateTimeImmutable, audience:string, title:string, body:array{0:string,1:string}, url:string, only_unanswered?:bool, only_attending?:bool}>
      */
     public static function scheduledEvents(): array
     {
@@ -220,8 +233,8 @@ final class Notifications
         $morning = static fn (?DateTimeImmutable $day, string $modify): ?DateTimeImmutable => $day?->modify($modify)->setTime(9, 0);
 
         $wedding = setting_datetime('wedding_at');
-        $add('wedding-30d', $morning($wedding, '-30 days'), 'guest', 'Noch ein Monat', ['In einem Monat ist es soweit. Wir freuen uns auf euch!', 'In einem Monat ist es soweit. Wir freuen uns auf dich!'], '/willkommen');
-        $add('wedding-7d', $morning($wedding, '-7 days'), 'guest', 'Noch eine Woche', ['In einer Woche feiern wir. Wir freuen uns auf euch!', 'In einer Woche feiern wir. Wir freuen uns auf dich!'], '/willkommen');
+        $add('wedding-30d', $morning($wedding, '-30 days'), 'guest', 'Noch ein Monat', ['In einem Monat ist es soweit. Wir freuen uns auf euch!', 'In einem Monat ist es soweit. Wir freuen uns auf dich!'], '/willkommen', ['only_attending' => true]);
+        $add('wedding-7d', $morning($wedding, '-7 days'), 'guest', 'Noch eine Woche', ['In einer Woche feiern wir. Wir freuen uns auf euch!', 'In einer Woche feiern wir. Wir freuen uns auf dich!'], '/willkommen', ['only_attending' => true]);
 
         $closes = setting_datetime('rsvp_closes_at');
         $closesText = $closes !== null ? format_event_date($closes) : '';
@@ -268,9 +281,21 @@ final class Notifications
         $record = $pdo->prepare('INSERT IGNORE INTO push_deliveries (subscription_id, event_key, sent_at) VALUES (:id, :key, :sent_at)');
         $hasSubmission = $pdo->prepare('SELECT 1 FROM rsvp_submissions WHERE group_id = :group_id');
         $guestCount = $pdo->prepare('SELECT COUNT(*) FROM guests WHERE group_id = :group_id');
+        // Households that answered but where nobody comes do not get the countdown reminders.
+        $declinedAll = $pdo->prepare(
+            "SELECT 1 FROM rsvp_submissions rs
+             WHERE rs.group_id = :group_id
+               AND NOT EXISTS (SELECT 1 FROM rsvp_answers ra WHERE ra.submission_id = rs.id AND ra.attendance = 'yes')"
+        );
 
         $sent = 0;
-        foreach (self::subscriptions('1 = 1') as $subscription) {
+        // Deactivated households no longer receive scheduled messages.
+        $recipients = $pdo->query(
+            "SELECT ps.* FROM push_subscriptions ps
+             LEFT JOIN guest_groups gg ON gg.id = ps.group_id
+             WHERE ps.audience = 'couple' OR (ps.group_id IS NOT NULL AND gg.active = 1)"
+        )->fetchAll();
+        foreach ($recipients as $subscription) {
             $sentToday->execute(['id' => $subscription['id'], 'start' => $todayStart]);
             if ($sentToday->fetchColumn() !== false) {
                 continue;
@@ -287,6 +312,13 @@ final class Notifications
                     $closes = setting_datetime('rsvp_closes_at');
                     $hasSubmission->execute(['group_id' => (int) $subscription['group_id']]);
                     if ($subscription['group_id'] === null || $hasSubmission->fetchColumn() !== false || ($closes !== null && $now > $closes)) {
+                        continue;
+                    }
+                }
+
+                if (($event['only_attending'] ?? false) === true && $subscription['group_id'] !== null) {
+                    $declinedAll->execute(['group_id' => (int) $subscription['group_id']]);
+                    if ($declinedAll->fetchColumn() !== false) {
                         continue;
                     }
                 }

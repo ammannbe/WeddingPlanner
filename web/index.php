@@ -113,6 +113,17 @@ try {
 
     if ($path === '/logout' && request_method() === 'POST') {
         require_post();
+        // This device should no longer receive pushes for the account it is leaving.
+        $endpoint = trim((string) ($_POST['endpoint'] ?? ''));
+        if ($endpoint !== '') {
+            $own = Notifications::status($endpoint);
+            $logoutGroup = Auth::guestGroup();
+            $isCouple = Auth::isAdmin() || Auth::isImpersonating();
+            if ($own !== null && (($own['audience'] === 'couple' && $isCouple)
+                || ($own['audience'] === 'guest' && $logoutGroup !== null && (int) $own['group_id'] === (int) $logoutGroup['id']))) {
+                Notifications::unsubscribe($endpoint);
+            }
+        }
         Auth::logout();
         header('Location: /', true, 303);
         exit;
@@ -254,9 +265,9 @@ try {
             }
             throw $exception;
         }
-        Notifications::onRsvpSubmitted($group, $answers);
         flash('success', you('Eure Antwort wurde sicher gespeichert.', 'Deine Antwort wurde sicher gespeichert.'));
-        redirect('/anmeldung');
+        // The answer is saved; mails and pushes run after the response so they can neither delay nor break it.
+        redirect_then('/anmeldung', static fn () => Notifications::onRsvpSubmitted($group, $answers));
     }
 
     if ($path === '/wunschliste' && request_method() === 'GET') {
@@ -465,6 +476,11 @@ try {
         $new = (string) ($_POST['new_password'] ?? '');
         $repeat = (string) ($_POST['new_password_repeat'] ?? '');
 
+        // Same limit as the couple login, so a stolen session cannot be used to guess the password.
+        if (Security::isRateLimited('admin') || !Security::beginAttempt('admin')) {
+            flash('error', 'Zu viele Versuche. Bitte später erneut versuchen.');
+            redirect('/brautpaar/dashboard');
+        }
         if (!password_verify($current, Auth::adminPasswordHash())) {
             Security::recordFailure('admin');
             flash('error', 'Das aktuelle Passwort stimmt nicht.');
@@ -585,7 +601,9 @@ try {
         foreach ($locations as $location) {
             $byId[(string) ($location['id'] ?? '')] = $location;
         }
-        if (array_diff($orderedIds, array_keys($byId)) !== [] || count($orderedIds) !== count($byId)) {
+        // Exactly the existing IDs, each once; a repeated ID would otherwise silently drop another location.
+        if (array_diff($orderedIds, array_keys($byId)) !== [] || count($orderedIds) !== count($byId)
+            || count(array_unique($orderedIds)) !== count($orderedIds)) {
             http_response_code(422);
             echo json_encode(['error' => 'Die Reihenfolge ist nicht gültig.']);
             exit;
@@ -1200,6 +1218,27 @@ try {
             $values['bank_qr_svg'] = '';
         }
 
+        // A stored QR bill must never show outdated payment details: rebuild it when the bank data changes.
+        $qrNotice = '';
+        $bankKeys = ['bank_iban', 'bank_account_holders', 'bank_address'];
+        $bankChanged = false;
+        foreach ($bankKeys as $bankKey) {
+            if (array_key_exists($bankKey, $values) && trim((string) $values[$bankKey]) !== trim((string) setting($bankKey, ''))) {
+                $bankChanged = true;
+            }
+        }
+        if ($bankChanged && !isset($values['bank_qr_svg']) && trim((string) setting('bank_qr_svg', '')) !== '') {
+            $bank = [];
+            foreach ($bankKeys as $bankKey) {
+                $bank[$bankKey] = (string) ($values[$bankKey] ?? setting($bankKey, ''));
+            }
+            $qr = SwissQrBill::svg($bank['bank_iban'], $bank['bank_account_holders'], $bank['bank_address']);
+            $values['bank_qr_svg'] = isset($qr['error']) ? '' : (string) $qr['svg'];
+            $qrNotice = isset($qr['error'])
+                ? ' Die QR-Rechnung wurde entfernt, weil sie mit den neuen Bankangaben nicht erzeugt werden konnte.'
+                : ' Die QR-Rechnung wurde mit den neuen Bankangaben neu erzeugt.';
+        }
+
         $pdo = Database::connection();
         $pdo->beginTransaction();
         try {
@@ -1216,7 +1255,7 @@ try {
             throw $exception;
         }
         date_default_timezone_set(event_timezone()->getName());
-        flash('success', 'Die Einstellungen wurden gespeichert.');
+        flash('success', 'Die Einstellungen wurden gespeichert.' . $qrNotice);
         redirect('/brautpaar/einstellungen');
     }
 
@@ -1957,7 +1996,7 @@ function sendCsv(string $filename, array $headers, array $rows): never
     $output = fopen('php://output', 'wb');
     fputcsv($output, $headers, ';');
     foreach ($rows as $row) {
-        fputcsv($output, $row, ';');
+        fputcsv($output, array_map('csv_safe_cell', $row), ';');
     }
     fclose($output);
     exit;

@@ -33,11 +33,27 @@ try {
     $g1 = $group('Familie A', 2);
     $g2 = $group('Einzelperson B', 1);
     $g3 = $group('Tafelmajor C', 1);
-    $pdo->prepare('INSERT INTO rsvp_submissions (group_id) VALUES (:g)')->execute(['g' => $g2]);
+    $answer = static function (int $groupId, string $attendance) use ($pdo): void {
+        $pdo->prepare('INSERT INTO rsvp_submissions (group_id) VALUES (:g)')->execute(['g' => $groupId]);
+        $submissionId = (int) $pdo->lastInsertId();
+        $guests = $pdo->prepare('SELECT id FROM guests WHERE group_id = :g');
+        $guests->execute(['g' => $groupId]);
+        foreach ($guests->fetchAll(PDO::FETCH_COLUMN) as $guestId) {
+            $pdo->prepare('INSERT INTO rsvp_answers (submission_id, guest_id, attendance) VALUES (:s, :g, :a)')
+                ->execute(['s' => $submissionId, 'g' => (int) $guestId, 'a' => $attendance]);
+        }
+    };
+    $answer($g2, 'yes');
+    $g4 = $group('Absage D', 2);
+    $answer($g4, 'no');
+    $g5 = $group('Inaktiv E', 1);
+    $pdo->prepare('UPDATE guest_groups SET active = 0 WHERE id = :g')->execute(['g' => $g5]);
     $s1 = $sub('guest', $g1);
     $s2 = $sub('guest', $g2);
     $s3 = $sub('couple', null);
     $s4 = $sub('guest', $g3, 1);
+    $sub('guest', $g4); // answered, nobody attends: no countdown reminders
+    $sub('guest', $g5); // deactivated household: no scheduled messages
 
     $calls = [];
     $status = 201;
@@ -103,6 +119,20 @@ try {
     $reset(); $status = 410; Notifications::pushToCouple(['title' => 't', 'body' => 'b']);
     $gone = (int) $pdo->query('SELECT COUNT(*) FROM push_subscriptions WHERE id = ' . $s3)->fetchColumn();
     $results['gone_subscription_removed'] = $gone === 0 ? 1 : 0;
+
+    // 7. Transient errors never count, client errors only remove long-failing subscriptions
+    $failures = static fn (int $id): ?int => ($v = $pdo->query('SELECT failures FROM push_subscriptions WHERE id = ' . $id)->fetchColumn()) === false ? null : (int) $v;
+    $s5 = $sub('couple', null);
+    foreach ([0, 500, 503, 429] as $transient) { $status = $transient; Notifications::pushToCouple(['title' => 't', 'body' => 'b']); }
+    $results['transient_not_counted'] = $failures($s5) === 0 ? 1 : 0;
+    $status = 400; Notifications::pushToCouple(['title' => 't', 'body' => 'b']);
+    $results['client_error_counted'] = $failures($s5) === 1 ? 1 : 0;
+    $pdo->exec('UPDATE push_subscriptions SET failures = 7, last_success_at = NOW() - INTERVAL 1 DAY WHERE id = ' . $s5);
+    Notifications::pushToCouple(['title' => 't', 'body' => 'b']);
+    $results['recent_success_kept'] = $failures($s5) === 8 ? 1 : 0;
+    $pdo->exec('UPDATE push_subscriptions SET last_success_at = NOW() - INTERVAL 30 DAY WHERE id = ' . $s5);
+    Notifications::pushToCouple(['title' => 't', 'body' => 'b']);
+    $results['stale_failing_removed'] = $failures($s5) === null ? 1 : 0;
 
     $pdo->rollBack();
     reset_content_setting_cache();

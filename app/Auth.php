@@ -31,7 +31,7 @@ final class Auth
 
     public static function loginGuest(string $name): bool
     {
-        if (Security::isRateLimited('guest')) {
+        if (!Security::beginAttempt('guest')) {
             return false;
         }
 
@@ -46,7 +46,7 @@ final class Auth
             return false;
         }
 
-        Security::clearFailures('guest');
+        Security::releaseAttempt('guest');
         session_regenerate_id(true);
         $_SESSION['guest_group_id'] = (int) $groupId;
         // Eine normale Gastanmeldung darf nie eine Rückkehr in den Brautpaar-Bereich erben.
@@ -65,7 +65,7 @@ final class Auth
     /** Meldet einen Haushalt über seinen Login-Link an. */
     public static function loginGuestByLink(int $groupId, string $signature): bool
     {
-        if (Security::isRateLimited('guest')) {
+        if (!Security::beginAttempt('guest')) {
             return false;
         }
 
@@ -79,7 +79,7 @@ final class Auth
             return false;
         }
 
-        Security::clearFailures('guest');
+        Security::releaseAttempt('guest');
         session_regenerate_id(true);
         $_SESSION['guest_group_id'] = (int) $group['id'];
         unset($_SESSION['admin_authenticated'], $_SESSION['admin_impersonation']);
@@ -140,7 +140,29 @@ final class Auth
 
     public static function isAdmin(): bool
     {
-        return ($_SESSION['admin_authenticated'] ?? false) === true;
+        if (($_SESSION['admin_authenticated'] ?? false) !== true) {
+            return false;
+        }
+        // A password change elsewhere invalidates this session immediately.
+        $fingerprint = $_SESSION['admin_password_fingerprint'] ?? null;
+        if (!is_string($fingerprint) || !hash_equals(self::adminPasswordFingerprint(), $fingerprint)) {
+            unset($_SESSION['admin_authenticated'], $_SESSION['admin_password_fingerprint']);
+            return false;
+        }
+        return true;
+    }
+
+    /** Binds an admin session to the current password; derived with the app secret so the hash never sits in the session. */
+    private static function adminPasswordFingerprint(): string
+    {
+        $hash = self::adminPasswordHash();
+        return $hash === '' ? '' : hash_hmac('sha256', 'admin-password|' . $hash, Env::require('APP_SECRET'));
+    }
+
+    private static function markAdminSession(): void
+    {
+        $_SESSION['admin_authenticated'] = true;
+        $_SESSION['admin_password_fingerprint'] = self::adminPasswordFingerprint();
     }
 
     public const MIN_PASSWORD_LENGTH = 20;
@@ -152,7 +174,7 @@ final class Auth
 
     public static function loginAdmin(string $password): bool
     {
-        if (Security::isRateLimited('admin')) {
+        if (!Security::beginAttempt('admin')) {
             return false;
         }
 
@@ -164,7 +186,7 @@ final class Auth
 
         Security::clearFailures('admin');
         session_regenerate_id(true);
-        $_SESSION['admin_authenticated'] = true;
+        self::markAdminSession();
         unset($_SESSION['guest_group_id']);
         self::rememberLogin('admin', null);
         return true;
@@ -174,8 +196,10 @@ final class Auth
     {
         set_content_setting(Settings::PASSWORD_KEY, password_hash($password, PASSWORD_DEFAULT));
         // Ein neues Passwort meldet alle anderen Geräte des Brautpaars ab; das aktuelle Gerät bleibt angemeldet.
+        $wasAdmin = ($_SESSION['admin_authenticated'] ?? false) === true;
         Database::connection()->exec("DELETE FROM auth_tokens WHERE role = 'admin'");
-        if (self::isAdmin()) {
+        if ($wasAdmin) {
+            self::markAdminSession();
             self::rememberLogin('admin', null);
         }
     }
@@ -267,7 +291,7 @@ final class Auth
 
         if (!self::isAdmin() && self::guestGroup() === null) {
             if ($row['role'] === 'admin') {
-                $_SESSION['admin_authenticated'] = true;
+                self::markAdminSession();
             } else {
                 $_SESSION['guest_group_id'] = (int) $row['group_id'];
             }

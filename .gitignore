@@ -4,3 +4,4 @@
 /storage/logs/
 /.deploy/
 *.local
+/storage/notify.lock
