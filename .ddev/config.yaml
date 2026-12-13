@@ -14,3 +14,8 @@ composer_version: ""
 web_environment: []
 upload_dirs:
   - ../storage/menu
+
+hooks:
+    post-pull:
+        # Remove the downloaded DB dump and file copy once ddev pull has imported them
+        - exec-host: rm -rf .ddev/.downloads
