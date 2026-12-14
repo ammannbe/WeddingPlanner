@@ -62,6 +62,7 @@ final class Database
             self::migrateBudgetWithoutGroups();
             self::migrateBudgetActualAmount();
             self::migratePhotoWindows();
+            self::migrateWishlistLimit();
             return;
         }
 
@@ -85,6 +86,31 @@ final class Database
         self::migrateBudgetWithoutGroups();
         self::migrateBudgetActualAmount();
         self::migratePhotoWindows();
+        self::migrateWishlistLimit();
+    }
+
+    /** Adds the per-wish household limit to databases created before it existed. */
+    private static function migrateWishlistLimit(): void
+    {
+        $pdo = self::connection();
+        $migrationVersion = hash('sha256', 'wishlist-max-households-v2');
+        $migrationCheck = $pdo->prepare('SELECT version FROM schema_migrations WHERE version = :version');
+        $migrationCheck->execute(['version' => $migrationVersion]);
+        if ($migrationCheck->fetchColumn() !== false) {
+            return;
+        }
+
+        $column = $pdo->query(
+            "SELECT COUNT(*) FROM information_schema.COLUMNS
+             WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'wishlist_items' AND COLUMN_NAME = 'max_households'"
+        );
+        // NULL means unlimited (the default); a number caps the households per wish.
+        if ((int) $column->fetchColumn() === 0) {
+            $pdo->exec('ALTER TABLE wishlist_items ADD COLUMN max_households SMALLINT UNSIGNED NULL DEFAULT NULL AFTER description');
+        } else {
+            $pdo->exec('ALTER TABLE wishlist_items MODIFY max_households SMALLINT UNSIGNED NULL DEFAULT NULL');
+        }
+        $pdo->prepare('INSERT IGNORE INTO schema_migrations (version) VALUES (:version)')->execute(['version' => $migrationVersion]);
     }
 
     private static function migratePhotoWindows(): void
