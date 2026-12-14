@@ -63,6 +63,7 @@ final class Database
             self::migrateBudgetActualAmount();
             self::migratePhotoWindows();
             self::migrateWishlistLimit();
+            self::migrateGuestChecklist();
             return;
         }
 
@@ -87,6 +88,31 @@ final class Database
         self::migrateBudgetActualAmount();
         self::migratePhotoWindows();
         self::migrateWishlistLimit();
+        self::migrateGuestChecklist();
+    }
+
+    /** Adds the "done" flags (invitation, place card, thank-you card) to guest households. */
+    private static function migrateGuestChecklist(): void
+    {
+        $pdo = self::connection();
+        $migrationVersion = hash('sha256', 'guest-checklist-v1');
+        $migrationCheck = $pdo->prepare('SELECT version FROM schema_migrations WHERE version = :version');
+        $migrationCheck->execute(['version' => $migrationVersion]);
+        if ($migrationCheck->fetchColumn() !== false) {
+            return;
+        }
+
+        foreach (['invitation_done', 'place_card_done', 'thanks_card_done'] as $columnName) {
+            $column = $pdo->prepare(
+                "SELECT COUNT(*) FROM information_schema.COLUMNS
+                 WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'guest_groups' AND COLUMN_NAME = :column_name"
+            );
+            $column->execute(['column_name' => $columnName]);
+            if ((int) $column->fetchColumn() === 0) {
+                $pdo->exec(sprintf('ALTER TABLE guest_groups ADD COLUMN %s TINYINT(1) NOT NULL DEFAULT 0', $columnName));
+            }
+        }
+        $pdo->prepare('INSERT IGNORE INTO schema_migrations (version) VALUES (:version)')->execute(['version' => $migrationVersion]);
     }
 
     /** Adds the per-wish household limit to databases created before it existed. */

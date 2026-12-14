@@ -1298,6 +1298,7 @@ try {
         Auth::requireAdmin();
         $groups = Database::connection()->query(
             'SELECT gg.id, gg.display_name, gg.normalized_login, gg.active,
+                    gg.invitation_done, gg.place_card_done, gg.thanks_card_done,
                     (SELECT COUNT(*) FROM guests g WHERE g.group_id = gg.id AND g.is_child = 0) AS adult_count,
                     (SELECT COUNT(*) FROM guests g WHERE g.group_id = gg.id AND g.is_child = 1) AS child_count,
                     (SELECT COUNT(*) FROM guests g WHERE g.group_id = gg.id AND g.is_toastmaster = 1) AS toastmaster_count,
@@ -1497,6 +1498,25 @@ try {
             redirect('/brautpaar/gaeste');
         }
         redirect('/willkommen');
+    }
+
+    if ($path === '/brautpaar/gaeste/erledigt' && request_method() === 'POST') {
+        require_post();
+        Auth::requireAdmin();
+        header('Content-Type: application/json; charset=utf-8');
+        $groupId = (int) filter_var($_POST['group_id'] ?? 0, FILTER_VALIDATE_INT);
+        $field = (string) ($_POST['field'] ?? '');
+        if (!array_key_exists($field, guest_checklist()) || fetchGuestGroup($groupId) === null) {
+            http_response_code(422);
+            echo json_encode(['error' => 'Die Angabe ist ungültig.']);
+            exit;
+        }
+        $done = ($_POST['value'] ?? '') === '1' ? 1 : 0;
+        // $field comes from the fixed whitelist above, so it is safe to use as a column name.
+        $update = Database::connection()->prepare(sprintf('UPDATE guest_groups SET %s = :done WHERE id = :id', $field));
+        $update->execute(['done' => $done, 'id' => $groupId]);
+        echo json_encode(['ok' => true]);
+        exit;
     }
 
     if ($path === '/brautpaar/gaeste/status' && request_method() === 'POST') {

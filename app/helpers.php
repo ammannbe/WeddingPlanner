@@ -235,6 +235,16 @@ function accommodation_price_rows(): array
     return $rows;
 }
 
+/** Abhak-Liste der Haushalte: Spalte => Beschriftung. */
+function guest_checklist(): array
+{
+    return [
+        'invitation_done' => 'Einladung',
+        'place_card_done' => 'Namenskarte / Gastgeschenk',
+        'thanks_card_done' => 'Dankeskarte',
+    ];
+}
+
 /** Auslastung eines Wunsches in Haushalten (nicht Personen); $limit null = unbegrenzt. */
 function household_label(int $count, ?int $limit): string
 {

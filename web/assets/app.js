@@ -475,6 +475,52 @@
   }
 
   /** Wunschliste im Brautpaar-Bereich: automatisches Speichern, Sortieren, Hinzufügen und Löschen. */
+  /** Abhaken von Einladung, Namenskarte und Dankeskarte pro Haushalt (gespeichert beim Anklicken). */
+  function initGuestChecklist(root) {
+    const list = root.querySelector('[data-guest-checks-root]');
+    if (!list) return;
+    const csrf = list.querySelector('input[name="_csrf"]')?.value || '';
+
+    const refreshProgress = (field) => {
+      const item = root.querySelector(`[data-guest-progress-item="${field}"]`);
+      if (!item) return;
+      const boxes = [...list.querySelectorAll(`[data-guest-check="${field}"]`)]
+        .filter((box) => !box.closest('.guest-row')?.classList.contains('is-inactive'));
+      const count = item.querySelector('[data-guest-progress-count]');
+      if (count) count.textContent = `${boxes.filter((box) => box.checked).length} von ${boxes.length}`;
+    };
+
+    list.addEventListener('change', async (event) => {
+      const box = event.target.closest('[data-guest-check]');
+      if (!box) return;
+      const boxGroup = box.closest('[data-group-id]');
+      const field = box.dataset.guestCheck;
+      const saved = await saveFragment('/brautpaar/gaeste/erledigt', csrf, boxGroup.querySelector('[data-guest-check-state]'), {
+        group_id: boxGroup.dataset.groupId,
+        field,
+        value: box.checked ? '1' : '0',
+      });
+      if (!saved) box.checked = !box.checked;
+      refreshProgress(field);
+    });
+  }
+
+  /** Schliesst offene Aktionsmenüs bei Klick daneben, Escape oder nach einer Aktion. */
+  function initActionMenus(root) {
+    const menus = [...root.querySelectorAll('[data-action-menu]')];
+    if (!menus.length) return;
+    const closeAll = (except) => menus.forEach((menu) => { if (menu !== except) menu.open = false; });
+    document.addEventListener('click', (event) => closeAll(event.target.closest('[data-action-menu]')));
+    document.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape') return;
+      const open = menus.find((menu) => menu.open);
+      if (open) { open.open = false; open.querySelector('summary')?.focus(); }
+    });
+    menus.forEach((menu) => menu.addEventListener('click', (event) => {
+      if (event.target.closest('[data-copy]')) window.setTimeout(() => { menu.open = false; }, 900);
+    }));
+  }
+
   function initWishlistAdmin(root) {
     const wishList = root.querySelector('[data-wish-list]');
     if (!wishList) return;
@@ -960,6 +1006,8 @@
     initPackingList(root);
     initBudgetList(root);
     initWishlistAdmin(root);
+    initGuestChecklist(root);
+    initActionMenus(root);
     initLocationList(root);
     initPlanningList(root);
     initTabs(root);
