@@ -235,14 +235,23 @@ function accommodation_price_rows(): array
     return $rows;
 }
 
-/** Anzeige, wie viele Personen bereits zu einem Wunsch beisteuern. */
-function contribution_label(int $persons): string
+/** Auslastung eines Wunsches in Haushalten (nicht Personen); $limit null = unbegrenzt. */
+function household_label(int $count, ?int $limit): string
 {
-    return match (true) {
-        $persons <= 0 => 'Noch kein Beitrag',
-        $persons === 1 => '1 Person steuert bereits etwas bei',
-        default => $persons . ' Personen steuern bereits etwas bei',
-    };
+    if ($limit === null) {
+        return match (true) {
+            $count <= 0 => 'Noch kein Beitrag',
+            $count === 1 => '1 Haushalt beteiligt sich bereits',
+            default => $count . ' Haushalte beteiligen sich bereits',
+        };
+    }
+    return $count . ' von ' . $limit . ($limit === 1 ? ' Haushalt' : ' Haushalten');
+}
+
+/** Gespeichertes Limit eines Wunsches als int oder null (unbegrenzt). */
+function wish_limit(array $item): ?int
+{
+    return $item['max_households'] === null ? null : max(1, (int) $item['max_households']);
 }
 
 /** Gemeinsame Version für CSS, JS und Service-Worker; ändert sich automatisch, sobald eine der Dateien geändert wird. */

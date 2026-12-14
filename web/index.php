@@ -274,17 +274,18 @@ try {
         $group = Auth::requireGuest();
         $statement = Database::connection()->prepare(
             'SELECT wi.*,
-                (SELECT COUNT(*) FROM wishlist_reservations wr
-                 JOIN guests g ON g.group_id = wr.group_id
-                 WHERE wr.item_id = wi.id) AS person_count,
+                (SELECT COUNT(*) FROM wishlist_reservations wr WHERE wr.item_id = wi.id) AS household_count,
                 (SELECT wr.id FROM wishlist_reservations wr
                  WHERE wr.item_id = wi.id AND wr.group_id = :group_id LIMIT 1) AS reservation_id
              FROM wishlist_items wi
-             WHERE wi.active = 1 ORDER BY wi.sort_order, wi.id'
+             WHERE wi.active = 1
+                OR EXISTS (SELECT 1 FROM wishlist_reservations wr WHERE wr.item_id = wi.id AND wr.group_id = :own_group_id)
+             ORDER BY wi.sort_order, wi.id'
         );
-        $statement->execute(['group_id' => (int) $group['id']]);
+        $statement->execute(['group_id' => (int) $group['id'], 'own_group_id' => (int) $group['id']]);
         $items = $statement->fetchAll();
-        view('wishlist', ['group' => $group, 'items' => $items, 'bank' => [
+        $chosen = array_values(array_filter($items, static fn (array $item): bool => $item['reservation_id'] !== null));
+        view('wishlist', ['group' => $group, 'items' => $items, 'chosen' => $chosen, 'bank' => [
             'iban' => setting('bank_iban', ''),
             'account_holders' => setting('bank_account_holders', ''),
             'address' => setting('bank_address', ''),
@@ -305,7 +306,7 @@ try {
         try {
             $pdo->beginTransaction();
             $check = $pdo->prepare(
-                'SELECT id, title FROM wishlist_items
+                'SELECT id, title, max_households FROM wishlist_items
                  WHERE id = :id AND active = 1 FOR UPDATE'
             );
             $check->execute(['id' => $itemId]);
@@ -316,13 +317,22 @@ try {
                 redirect('/wunschliste');
             }
 
-            $existing = $pdo->prepare(
-                'SELECT id FROM wishlist_reservations WHERE item_id = :item_id AND group_id = :group_id'
-            );
-            $existing->execute(['item_id' => $itemId, 'group_id' => (int) $group['id']]);
-            if ($existing->fetchColumn() !== false) {
+            // One wish per household. Concurrent requests of the same household serialise on the guest group row.
+            $lockGroup = $pdo->prepare('SELECT id FROM guest_groups WHERE id = :id FOR UPDATE');
+            $lockGroup->execute(['id' => (int) $group['id']]);
+            $existing = $pdo->prepare('SELECT COUNT(*) FROM wishlist_reservations WHERE group_id = :group_id');
+            $existing->execute(['group_id' => (int) $group['id']]);
+            if ((int) $existing->fetchColumn() > 0) {
                 $pdo->rollBack();
-                flash('error', you('Ihr habt für diesen Wunsch bereits einen Beitrag zugesagt.', 'Du hast für diesen Wunsch bereits einen Beitrag zugesagt.'));
+                flash('error', you('Ihr habt bereits einen Wunsch ausgewählt. Nehmt die Auswahl zuerst zurück, um einen anderen zu wählen.', 'Du hast bereits einen Wunsch ausgewählt. Nimm die Auswahl zuerst zurück, um einen anderen zu wählen.'));
+                redirect('/wunschliste');
+            }
+
+            $taken = $pdo->prepare('SELECT COUNT(*) FROM wishlist_reservations WHERE item_id = :item_id');
+            $taken->execute(['item_id' => $itemId]);
+            if ($item['max_households'] !== null && (int) $taken->fetchColumn() >= (int) $item['max_households']) {
+                $pdo->rollBack();
+                flash('error', 'Dieser Wunsch ist leider schon vergeben. Bitte wählt einen anderen.');
                 redirect('/wunschliste');
             }
 
@@ -332,13 +342,13 @@ try {
             $insert->execute(['item_id' => $itemId, 'group_id' => (int) $group['id']]);
             $pdo->commit();
             Notifications::onWishContribution((string) $item['title'], $group);
-            flash('success', you('Danke! Euer Beitrag zu diesem Wunsch ist notiert.', 'Danke! Dein Beitrag zu diesem Wunsch ist notiert.'));
+            flash('success', you('Herzlichen Dank! Euer Beitrag ist notiert.', 'Herzlichen Dank! Dein Beitrag ist notiert.'));
         } catch (PDOException $exception) {
             if ($pdo->inTransaction()) {
                 $pdo->rollBack();
             }
             if ((string) $exception->getCode() === '23000') {
-                flash('error', you('Ihr habt für diesen Wunsch bereits einen Beitrag zugesagt.', 'Du hast für diesen Wunsch bereits einen Beitrag zugesagt.'));
+                flash('error', you('Ihr habt bereits einen Wunsch ausgewählt.', 'Du hast bereits einen Wunsch ausgewählt.'));
             } else {
                 throw $exception;
             }
@@ -354,7 +364,7 @@ try {
             'DELETE FROM wishlist_reservations WHERE item_id = :item_id AND group_id = :group_id'
         );
         $delete->execute(['item_id' => (int) $itemId, 'group_id' => (int) $group['id']]);
-        flash('success', 'Der Beitrag wurde zurückgenommen.');
+        flash('success', you('Eure Auswahl wurde zurückgenommen. Ihr könnt jetzt einen anderen Wunsch wählen.', 'Deine Auswahl wurde zurückgenommen. Du kannst jetzt einen anderen Wunsch wählen.'));
         redirect('/wunschliste');
     }
 
@@ -1519,10 +1529,7 @@ try {
         Auth::requireAdmin();
         $items = Database::connection()->query(
             'SELECT wi.*,
-                (SELECT COUNT(*) FROM wishlist_reservations wr WHERE wr.item_id = wi.id) AS reservation_count,
-                (SELECT COUNT(*) FROM wishlist_reservations wr
-                 JOIN guests g ON g.group_id = wr.group_id
-                 WHERE wr.item_id = wi.id) AS person_count
+                (SELECT COUNT(*) FROM wishlist_reservations wr WHERE wr.item_id = wi.id) AS reservation_count
              FROM wishlist_items wi
              ORDER BY wi.sort_order, wi.id'
         )->fetchAll();
@@ -1573,17 +1580,23 @@ try {
         $title = trim((string) ($_POST['title'] ?? ''));
         $description = trim((string) ($_POST['description'] ?? ''));
         $active = ($_POST['active'] ?? '1') === '0' ? 0 : 1;
-        if ($title === '' || text_length($title) > 190 || text_length($description) > 2000) {
+        // Empty or the infinity sign means unlimited.
+        $rawLimit = trim((string) ($_POST['max_households'] ?? ''));
+        $maxHouseholds = in_array($rawLimit, ['', '∞'], true)
+            ? null
+            : filter_var($rawLimit, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 999]]);
+        if ($title === '' || text_length($title) > 190 || text_length($description) > 2000 || $maxHouseholds === false) {
             http_response_code(422);
-            echo json_encode(['error' => 'Bitte Titel und Beschreibung prüfen.']);
+            echo json_encode(['error' => 'Bitte Titel, Beschreibung und Anzahl Haushalte (1–999 oder leer für unbegrenzt) prüfen.']);
             exit;
         }
         $update = $pdo->prepare(
-            'UPDATE wishlist_items SET title = :title, description = :description, active = :active WHERE id = :id'
+            'UPDATE wishlist_items SET title = :title, description = :description, max_households = :max_households, active = :active WHERE id = :id'
         );
         $update->execute([
             'title' => $title,
             'description' => $description === '' ? null : $description,
+            'max_households' => $maxHouseholds,
             'active' => $active,
             'id' => $itemId,
         ]);

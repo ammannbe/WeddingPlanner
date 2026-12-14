@@ -500,12 +500,50 @@
       const snapshot = snapshotOf(row);
       if (snapshot === row.dataset.savedWish) return;
       const fields = valuesOf(row);
-      if (!fields.title) return;
+      const rawLimit = fields.max_households.replace('∞', '');
+      const limit = rawLimit === '' ? null : Number.parseInt(rawLimit, 10);
+      if (!fields.title || (limit !== null && !(limit >= 1 && limit <= 999 && String(limit) === rawLimit))) return;
       const saved = await saveFragment('/brautpaar/wunschliste/eintrag', csrf, row.querySelector('[data-wish-state]'), {
         item_id: row.dataset.wishItem,
         ...fields,
       });
-      if (saved) row.dataset.savedWish = snapshot;
+      if (saved) {
+        row.dataset.savedWish = snapshot;
+        updateMeter(row, limit);
+      }
+    };
+
+    const updateMeter = (row, limit) => {
+      const count = Number.parseInt(row.dataset.wishCount || '0', 10);
+      const meter = row.querySelector('.wish-meter');
+      if (!meter) return;
+      const unlimited = limit === null;
+      const full = !unlimited && count >= limit;
+      const label = unlimited
+        ? (count === 0 ? 'Noch kein Beitrag' : count === 1 ? '1 Haushalt beteiligt sich bereits' : `${count} Haushalte beteiligen sich bereits`)
+        : `${count} von ${limit} ${limit === 1 ? 'Haushalt' : 'Haushalten'}`;
+      meter.classList.toggle('is-full', full);
+      meter.classList.toggle('is-unlimited', unlimited);
+      let track = meter.querySelector('.wish-meter-track');
+      if (unlimited) {
+        track?.remove();
+      } else {
+        if (!track) {
+          track = document.createElement('div');
+          track.className = 'wish-meter-track';
+          track.setAttribute('role', 'progressbar');
+          track.setAttribute('aria-label', 'Vergebene Plätze');
+          track.setAttribute('aria-valuemin', '0');
+          track.innerHTML = '<span class="wish-meter-fill"></span>';
+          meter.prepend(track);
+        }
+        track.setAttribute('aria-valuemax', String(limit));
+        track.setAttribute('aria-valuenow', String(Math.min(count, limit)));
+        track.setAttribute('aria-valuetext', label);
+        track.querySelector('.wish-meter-fill').style.width = `${Math.min(100, Math.round((count / limit) * 100))}%`;
+      }
+      const text = meter.querySelector('.reservation-capacity');
+      if (text) text.textContent = full ? `${label} · vergeben` : label;
     };
 
     const trackRow = (row) => {
