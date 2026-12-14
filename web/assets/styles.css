@@ -318,7 +318,12 @@ input:focus, textarea:focus { border-color: var(--gold); box-shadow: 0 0 0 3px r
 .status-page, .locked-card { text-align: center; }
 .status-mark, .lock-icon { display: block; color: var(--gold-large); font: 4rem var(--script); }
 
-.wishlist-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; }
+.wishlist-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+/* Wunschliste: Dank, Wünsche und Zahlteil sind höchstens 840 px breit und zentriert. */
+.wishlist-grid, .wishlist-thanks, .bank-card { width: 100%; max-width: 840px; margin-inline: auto; }
+/* Bei ungerader Anzahl füllt der letzte Wunsch die ganze Zeile (nur bei zwei Spalten). */
+.wishlist-grid > .wish-card:last-child:nth-child(odd) { grid-column: 1 / -1; }
+@media (min-width: 641px) { .wishlist-grid > .wish-card:last-child:nth-child(odd) { text-align: center; } }
 .wish-card { display: flex; flex-direction: column; align-items: stretch; gap: 1.2rem; padding: 1.5rem; border: 1px solid rgba(94, 70, 54, .12); border-radius: var(--radius); background: rgba(255, 253, 250, .8); }
 .wish-card.is-full { opacity: .78; }
 .wishlist-thanks { display: grid; gap: 1rem; margin-bottom: 1rem; }
@@ -335,7 +340,7 @@ input:focus, textarea:focus { border-color: var(--gold); box-shadow: 0 0 0 3px r
 .wish-card h2 { margin-top: 0; }
 .reservation-label { color: var(--success); font-weight: 750; }
 .reservation-capacity { color: var(--ink-soft); font-size: .82rem; }
-.bank-card { display: grid; grid-template-columns: 1.5fr .7fr; gap: 2rem; align-items: center; max-width: 100%; }
+.bank-card { display: grid; grid-template-columns: 1.5fr .7fr; gap: 2rem; align-items: center; }
 .bank-details > div { display: grid; grid-template-columns: 130px 1fr; gap: 1rem; padding: .65rem 0; border-bottom: 1px solid rgba(94, 70, 54, .1); }
 .bank-details dt { color: var(--ink-soft); font-size: .72rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
 .bank-details dd { margin: 0; }
