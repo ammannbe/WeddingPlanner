@@ -475,6 +475,112 @@
   }
 
   /** Wunschliste im Brautpaar-Bereich: automatisches Speichern, Sortieren, Hinzufügen und Löschen. */
+  /**
+   * Speichert Formulare mit data-autosave automatisch (Änderung eines Feldes, bei Textfeldern mit kurzer Pause).
+   * Ein fixer Status zeigt «Speichert …», «Gespeichert» oder die Fehlermeldung. Strukturänderungen
+   * (data-autosave-structure: Person entfernen oder neu hinzufügen, Dateien) laden die Seite danach neu.
+   */
+  const autosavePending = new Set();
+  let autosaveBound = false;
+
+  function initAutosaveForms(root) {
+    const pending = autosavePending;
+
+    root.querySelectorAll('form[data-autosave]').forEach((form) => {
+      const state = form.querySelector('[data-autosave-state]');
+      let timer = null;
+      let inFlight = false;
+      let dirty = false;
+      let reloadAfter = false;
+      let clearTimer = null;
+
+      const setState = (text, className) => {
+        if (!state) return;
+        window.clearTimeout(clearTimer);
+        state.textContent = text;
+        state.className = `save-state autosave-state ${className}`;
+        if (className === 'is-done') clearTimer = window.setTimeout(() => { state.textContent = ''; }, 1800);
+      };
+
+      const send = async () => {
+        window.clearTimeout(timer);
+        pending.delete(form);
+        if (inFlight) { dirty = true; return; }
+        if (!form.checkValidity()) { setState('Bitte Pflichtfelder ausfüllen.', 'is-error'); return; }
+        inFlight = true;
+        dirty = false;
+        const reload = reloadAfter;
+        reloadAfter = false;
+        setState('Speichert …', 'is-pending');
+        try {
+          const response = await fetch(form.action, {
+            method: 'POST',
+            body: new FormData(form),
+            headers: { 'X-Requested-With': 'fetch', 'X-Autosave': '1' },
+            credentials: 'same-origin',
+            keepalive: true,
+          });
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok || data.ok === false) throw new Error(data.error || data.message || 'Speichern fehlgeschlagen.');
+          setState('Gespeichert', 'is-done');
+          if (reload || /QR-Rechnung/.test(data.message || '')) window.location.reload();
+        } catch (error) {
+          setState(error.message || 'Speichern fehlgeschlagen.', 'is-error');
+          if (reload) window.setTimeout(() => window.location.reload(), 2500);
+        } finally {
+          inFlight = false;
+          if (dirty) send();
+        }
+      };
+
+      const schedule = (delay) => {
+        window.clearTimeout(timer);
+        pending.add(form);
+        setState('Ungespeicherte Änderungen …', 'is-pending');
+        timer = window.setTimeout(send, delay);
+      };
+
+      form.addEventListener('change', (event) => {
+        const field = event.target;
+        if (field.type === 'file' || field.name === 'remove_bank_qr') reloadAfter = true;
+        if (field.closest('[name^="new_members"]') || /^new_members/.test(field.name || '')) {
+          if (form.hasAttribute('data-autosave-structure')) reloadAfter = true;
+        }
+        send();
+      });
+      form.addEventListener('input', (event) => {
+        if (event.target.matches('textarea')) schedule(1500);
+      });
+      form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        send();
+      });
+      form.addEventListener('click', (event) => {
+        const remove = event.target.closest('[data-repeatable-remove]');
+        if (!remove || !form.hasAttribute('data-autosave-structure')) return;
+        const existing = remove.closest('[data-repeatable-row]')?.querySelector('[name^="members["]');
+        if (!existing) return;
+        const question = form.dataset.autosaveConfirmRemove;
+        if (question && !window.confirm(question)) {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          return;
+        }
+        reloadAfter = true;
+        window.setTimeout(send, 0);
+      }, true);
+    });
+
+    // Vor dem Verlassen der Seite oder dem Wechsel auf einen anderen Link sofort sichern (nur einmal einhängen).
+    if (autosaveBound) return;
+    autosaveBound = true;
+    const flush = () => pending.forEach((form) => form.dispatchEvent(new Event('change', { bubbles: true })));
+    document.addEventListener('click', (event) => { if (pending.size && event.target.closest('a[href], button')) flush(); }, true);
+    window.addEventListener('pagehide', flush);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); });
+  }
+
   /** Abhaken von Einladung, Namenskarte und Dankeskarte pro Haushalt (gespeichert beim Anklicken). */
   function initGuestChecklist(root) {
     const list = root.querySelector('[data-guest-checks-root]');
@@ -1007,6 +1113,7 @@
     initBudgetList(root);
     initWishlistAdmin(root);
     initGuestChecklist(root);
+    initAutosaveForms(root);
     initActionMenus(root);
     initLocationList(root);
     initPlanningList(root);
@@ -1110,7 +1217,7 @@
     const isSaveForm = (form) => form
       && !form.hidden
       && !form.classList.contains('logout-form')
-      && form.querySelector('button[type="submit"], button:not([type])');
+      && (form.hasAttribute('data-autosave') || form.querySelector('button[type="submit"], button:not([type])'));
 
     const forms = [...document.querySelectorAll('#main form')].filter(isSaveForm);
     const active = document.activeElement;

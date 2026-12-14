@@ -7,7 +7,7 @@
     <p class="notice-inline reveal-up">Dieser Haushalt hat bereits geantwortet. Personen zu entfernen löscht auch deren Antwort.</p>
 <?php endif; ?>
 
-<form class="stacked-form reveal-up" data-repeatable="members" action="/brautpaar/gaeste/aendern" method="post">
+<form class="stacked-form reveal-up" data-repeatable="members" action="/brautpaar/gaeste/aendern" method="post" data-autosave data-autosave-structure<?= $hasRsvp ? ' data-autosave-confirm-remove="Person wirklich entfernen? Ihre Antwort wird ebenfalls gelöscht."' : '' ?>>
     <input type="hidden" name="_csrf" value="<?= h(Csrf::token()) ?>">
     <input type="hidden" name="group_id" value="<?= (int) $group['id'] ?>">
 
@@ -41,8 +41,8 @@
     <button class="link-button" type="button" data-repeatable-add>+ Weitere Person</button>
 
     <div class="form-actions">
-        <button class="button button-primary" type="submit">Speichern</button>
-        <a class="button button-secondary" href="/brautpaar/gaeste">Abbrechen</a>
+        <a class="button button-secondary" href="/brautpaar/gaeste">Zurück zur Übersicht</a>
+        <span class="save-state autosave-state" data-autosave-state aria-live="polite"></span>
         <button class="link-button danger delete-action" type="submit" form="delete-group">Haushalt löschen</button>
     </div>
 </form>
