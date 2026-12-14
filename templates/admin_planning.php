@@ -10,15 +10,13 @@ $taskTotal = array_sum(array_map(static fn(array $phase): int => count($phase['t
     <p><?= count($phases) ?> Zeitabschnitt<?= count($phases) === 1 ? '' : 'e' ?> · <?= (int) $taskTotal ?> Aufgabe<?= (int) $taskTotal === 1 ? '' : 'n' ?></p>
 </section>
 
-<form class="planning-form stacked-form reveal-up" action="/brautpaar/planung/notizen" method="post">
+<form class="planning-form stacked-form reveal-up" action="/brautpaar/planung/notizen" method="post" data-autosave>
     <input type="hidden" name="_csrf" value="<?= h(Csrf::token()) ?>">
     <label class="field">
         <span class="field-label">Allgemeine Notizen</span>
         <textarea class="planning-notes" name="notes" rows="12" maxlength="10000" placeholder="Was ihr euch merken wollt."><?= h($notes) ?></textarea>
     </label>
-    <div class="form-actions">
-        <button class="button button-secondary" type="submit">Notizen speichern</button>
-    </div>
+    <span class="save-state autosave-state" data-autosave-state aria-live="polite"></span>
 </form>
 
 <details class="disclosure reveal-up"<?= $phases ? '' : ' open' ?>>

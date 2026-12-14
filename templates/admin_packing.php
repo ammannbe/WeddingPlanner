@@ -68,9 +68,6 @@ declare(strict_types=1);
         </fieldset>
     <?php endforeach; ?>
 
-    <div class="form-actions">
-        <button class="button button-primary" type="submit">Packliste speichern</button>
-    </div>
 </form>
 
 <?php foreach ($groups as $group): ?>

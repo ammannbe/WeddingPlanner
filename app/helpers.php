@@ -15,8 +15,19 @@ function url(string $path = '/'): string
 function redirect(string $path): never
 {
     if (is_fetch_request()) {
-        // Der Flash bleibt in der Session erhalten, bis der Browser die Zielseite normal lädt.
         header('Content-Type: application/json; charset=utf-8');
+        if (($_SERVER['HTTP_X_AUTOSAVE'] ?? '') === '1') {
+            // Autosave stays on the page: answer with the flash message instead of a redirect and consume it.
+            $flashes = pull_flashes();
+            $errors = array_values(array_filter($flashes, static fn (array $flash): bool => $flash['type'] === 'error'));
+            if ($errors !== []) {
+                http_response_code(422);
+            }
+            $message = ($errors[0] ?? end($flashes) ?: ['message' => ''])['message'];
+            echo json_encode(['ok' => $errors === [], 'message' => $message, 'error' => $errors === [] ? null : $message]);
+            exit;
+        }
+        // Der Flash bleibt in der Session erhalten, bis der Browser die Zielseite normal lädt.
         echo json_encode(['redirect' => url($path)]);
         exit;
     }

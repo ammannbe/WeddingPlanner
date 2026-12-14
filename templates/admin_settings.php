@@ -45,7 +45,7 @@ $renderField = static function (array $field) use ($datetimeValue): void {
     <p>Alle Inhalte der Website lassen sich hier pflegen.</p>
 </section>
 
-<form class="settings-form reveal-up" action="/brautpaar/einstellungen" method="post" enctype="multipart/form-data">
+<form class="settings-form reveal-up" action="/brautpaar/einstellungen" method="post" enctype="multipart/form-data" data-autosave>
     <input type="hidden" name="_csrf" value="<?= h(Csrf::token()) ?>">
 
     <fieldset class="settings-group">
@@ -114,7 +114,7 @@ $renderField = static function (array $field) use ($datetimeValue): void {
 
     <fieldset class="settings-group">
         <legend>QR-Rechnung</legend>
-        <p class="group-hint">Erzeugt eine Schweizer QR-Rechnung ohne Betrag und ohne Referenz aus IBAN, Kontoinhaber und Adresse. Die Adresse braucht eine Zeile mit Strasse und eine Zeile mit Postleitzahl und Ort. Speichert die Bankangaben zuerst. Eine QR-IBAN funktioniert hier nicht, dafür braucht es die normale IBAN eures Kontos.</p>
+        <p class="group-hint">Erzeugt eine Schweizer QR-Rechnung ohne Betrag und ohne Referenz aus IBAN, Kontoinhaber und Adresse. Die Adresse braucht eine Zeile mit Strasse und eine Zeile mit Postleitzahl und Ort. Eine QR-IBAN funktioniert hier nicht, dafür braucht es die normale IBAN eures Kontos.</p>
         <div class="qr-preview">
             <?php if ($hasQr): ?>
                 <img src="/bank-qr.svg" width="180" height="180" alt="Hinterlegte QR-Grafik">
@@ -127,9 +127,7 @@ $renderField = static function (array $field) use ($datetimeValue): void {
         </div>
     </fieldset>
 
-    <div class="form-actions">
-        <button class="button button-primary" type="submit">Einstellungen speichern</button>
-    </div>
+    <span class="save-state autosave-state" data-autosave-state aria-live="polite"></span>
 </form>
 
 <form id="generate-qr" action="/brautpaar/einstellungen/qr-rechnung" method="post" hidden
