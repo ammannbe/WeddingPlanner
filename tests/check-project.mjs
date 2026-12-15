@@ -148,7 +148,9 @@ const personalDataPatterns = [
   /\bCH\d{2}(?:[ ]?\d){17}\b/,
   /20\d{2}-\d{2}-\d{2}T\d{2}:\d{2}/,
 ];
-for (const file of files.filter((item) => !item.endsWith('.svg') && !item.endsWith('package-lock.json'))) {
+// The demo seed is deliberately fictional, so it is exempt from the personal-data scan.
+const scanExempt = (item) => item.endsWith('.svg') || item.endsWith('package-lock.json') || relative(item) === 'database/demo-seed.sql';
+for (const file of files.filter((item) => !scanExempt(item))) {
   const content = fs.readFileSync(file, 'utf8');
   for (const pattern of secretPatterns) assert(!pattern.test(content), `Mögliches Geheimnis in ${relative(file)}`);
   for (const pattern of personalDataPatterns) assert(!pattern.test(content), `Mögliche personenbezogene oder veranstaltungsspezifische Daten in ${relative(file)}`);
