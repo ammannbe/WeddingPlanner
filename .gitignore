@@ -5,3 +5,4 @@
 /.deploy/
 *.local
 /storage/notify.lock
+/.ddev/config.local.yaml

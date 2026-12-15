@@ -1,0 +1,5 @@
+# Copy to .ddev/config.local.yaml (git-ignored) to use `ddev pull production`.
+web_environment:
+  - SSH_USER=deploy-user
+  - SSH_HOST=server.example.com
+  - PROJECT_PATH=/home/deploy-user/www/project
