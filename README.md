@@ -1,66 +1,84 @@
-# Wedding website
+# WeddingPlanner
 
-Eine private Hochzeitswebsite mit Gästelogin, Anmeldung, Wunschliste, Pinnwand, Foto-Links, Menü und einem geschützten Verwaltungsbereich.
+A small, self-hosted wedding website in plain PHP: guest login, RSVP, wishlist, guestbook wall, photo links, menu, and a protected admin area for the couple (guest list, planning, packing list, budget, programme, notifications).
 
-## Datenschutzkonzept
+> **Language:** the user interface is currently **German** only (guests are addressed with "ihr"/"du"). Translating it is planned as a separate project. A short German summary is at the end of this file.
 
-Das Repository enthält keine Gästelisten, Namen des Brautpaars, Veranstaltungsdaten, Adressen, Zahlungsdaten, privaten Links oder individuellen Kontaktangaben. Diese Werte liegen ausschliesslich in der Datenbanktabelle `content_settings` beziehungsweise in den Tabellen für Gäste und deren Eingaben.
+## Features
 
-Nicht versioniert werden ausserdem:
+**For guests** (log in with the household name printed on the invitation, no password)
+- RSVP per person: attendance, menu choice, allergens, notes
+- Wishlist: each household picks one wish, optionally limited per wish; the choice can be undone
+- Guestbook wall, programme and info pages, wedding menu, photo links
+- Installable PWA with offline reading and optional web push notifications
 
-- `.env` mit Datenbank- und Anmeldegeheimnissen;
-- hochgeladene Menü-PDFs;
-- Logs und Laufzeitdaten.
+**For the couple** (`/brautpaar`, password stored in the database)
+- Guest list with households, roles (child, toastmaster, witness) and a checklist for invitation, place card and thank-you card
+- RSVP overview and CSV export, wishlist and limit management, wall moderation
+- Planning timeline, packing list, budget, internal programme
+- Settings for dates, contacts, bank details (with generated Swiss QR bill), release windows for menu, photos and wall
+- Forms save automatically
 
-## Technik
+## Privacy by design
 
-- PHP 8.2 oder neuer
-- MySQL oder MariaDB über PDO
-- serverseitige Sessions und CSRF-Schutz
-- Node.js nur für statische Tests
-- öffentliches DocumentRoot: `web/`
+The repository contains no guest lists, couple names, event dates or locations, addresses, payment data, private links or contact details. These values live only in the database (`content_settings`, `guest_groups`, `guests` and related tables). `npm test` scans the repository for e-mail addresses, IBANs, timestamps and secrets, so such data cannot be committed by accident.
 
-## Installation
+Not versioned: `.env`, uploaded menu PDFs, logs, runtime data.
+
+## Requirements
+
+- PHP 8.2 or newer (no Composer dependencies)
+- MySQL or MariaDB via PDO
+- Node.js, only for the static tests
+- Document root: `web/`
+
+## Quick start with DDEV
 
 ```bash
 cp .env.example .env
 npm ci
-npm test
+ddev start
+ddev launch                     # first request creates the schema
+ddev mysql < database/demo-seed.sql
 ```
 
-Anschliessend Datenbank und DocumentRoot konfigurieren. Das Schema wird beim ersten HTTP-Aufruf idempotent angelegt. Veranstaltungswerte werden unter `/brautpaar/einstellungen` gepflegt und in `content_settings` gespeichert; eine Liste der verwendeten Schlüssel steht in `database/settings.example.sql`.
+The demo seed (fictional couple and guests) gives you:
+- couple area: `/brautpaar`, password `demo-password`
+- guest logins: `Familie Muster`, `Anna & Ben Beispiel`, `Tante Erika`
 
-Für die erste Anmeldung im Brautpaar-Bereich einmalig einen Passwort-Hash in `content_settings` unter dem Schlüssel `admin_password_hash` hinterlegen:
+Never use the demo password on a real site.
 
-```bash
-php -r "echo password_hash('sicheres-passwort', PASSWORD_DEFAULT), PHP_EOL;"
-```
+## Setup without demo data
 
-Danach lässt sich das Passwort direkt im Brautpaar-Bereich ändern.
+1. Copy `.env.example` to `.env` and fill in the database credentials and `APP_SECRET`.
+2. Point the document root to `web/`. The schema is applied idempotently on the first HTTP request.
+3. Insert a password hash for the couple area once:
 
-Gäste und Haushalte werden unter `/brautpaar/gaeste` verwaltet. Personenbezogene Importdateien gehören nicht in das Repository.
+   ```bash
+   php -r "echo password_hash('your-password', PASSWORD_DEFAULT), PHP_EOL;"
+   ```
 
-## App, Offline und Benachrichtigungen
+   Store it in `content_settings` under the key `admin_password_hash`. The password can be changed in the couple area afterwards.
+4. Fill in the event data under `/brautpaar/einstellungen`. The settings keys are listed in `database/settings.example.sql`.
+5. Add guests under `/brautpaar/gaeste`.
 
-- **PWA:** `web/sw.js` speichert besuchte Gästeseiten für das Offline-Lesen (Brautpaar-Bereich, Login und Absenden bleiben online). Beim An- und Abmelden wird der Seiten-Cache geleert. Die Startseite enthält die Sektion «Als App speichern». Zusätzliche Manifest-Felder stehen in `src/manifest-extra.json` und werden vom Favicon-Skript eingebunden.
-- **Dauerhafte Anmeldung:** Jedes Gerät bekommt ein Merk-Cookie (`hochzeit_remember`, Token in `auth_tokens`). Ein neues Brautpaar-Passwort meldet die anderen Admin-Geräte ab, ein deaktivierter Haushalt ist sofort abgemeldet.
-- **E-Mail:** Bei neuen Anmeldungen gehen Mails an `change_contact` und `toastmaster_email` (über `sendmail`). Optional `MAIL_FROM` in der `.env`.
-- **Web-Push:** Zeitgesteuerte Meldungen (ein Monat und eine Woche vor der Hochzeit, Anmeldeschluss, Schnappschüsse, Hochzeitsmenü, Pinnwand fürs Brautpaar) und Ereignisse (Anmeldung, Wunsch-Beitrag). Gäste und Brautpaar aktivieren sie pro Gerät, Tafelmajore können neue Anmeldungen zusätzlich abonnieren.
-  1. Schlüssel erzeugen und in die `.env` des Servers übernehmen: `php bin/generate-vapid-keys.php mailto:<adresse>` (Ausgabe `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`). Ohne Schlüssel bleibt die Push-Funktion ausgeschaltet.
-  2. Cron alle 10 Minuten einrichten: `*/10 * * * * php /pfad/zum/projekt/bin/notify.php >> /pfad/zum/projekt/storage/logs/notify.log 2>&1`
-  3. Im Brautpaar-Bereich auf dem Dashboard «Benachrichtigungen aktivieren» und «Testmeldung senden».
-  Zeitgesteuerte Meldungen kommen höchstens einmal pro Tag und Gerät, nur zwischen 08:00 und 21:00 Ortszeit und werden bis 72 Stunden nach dem geplanten Zeitpunkt nachgeholt.
+## Notifications
 
-## Serverstruktur
+- **E-mail:** new RSVPs notify `change_contact` and `toastmaster_email` through `sendmail`; set `MAIL_FROM` in `.env` if needed.
+- **Web push:** generate keys with `php bin/generate-vapid-keys.php mailto:<address>` and put the output into `.env`. Without keys push stays off. Then run the scheduler every 10 minutes:
 
-```text
-/.env
-/app
-/database
-/storage/menu
-/templates
-/web              <- DocumentRoot
-```
+  ```cron
+  */10 * * * * php /path/to/project/bin/notify.php >> /path/to/project/storage/logs/notify.log 2>&1
+  ```
+
+  Scheduled messages are sent at most once per day and device, between 08:00 and 21:00 local time, and are caught up for 72 hours.
+
+## Security notes
+
+- Guests authenticate with the household name only. That is a convenience trade-off for a private site, so use distinctive names and keep the URL private. Login attempts are rate limited.
+- All state-changing routes are protected by CSRF tokens; admin routes require the couple's session.
+- Use HTTPS. Session cookies are marked secure when the request is HTTPS.
+- Report vulnerabilities privately through the repository's security advisory feature.
 
 ## Tests
 
@@ -68,6 +86,38 @@ Gäste und Haushalte werden unter `/brautpaar/gaeste` verwaltet. Personenbezogen
 npm test
 ```
 
-Der Test prüft PHP-Syntax, Sicherheitsrouten, Datenbankeinstellungen sowie das Repository auf Geheimnisse und typische personenbezogene beziehungsweise veranstaltungsspezifische Werte.
+Checks PHP syntax, required routes and guards, schema invariants, and scans for secrets and personal data. Further checks run in DDEV:
 
-Weitere Prüfungen mit PHP in DDEV: `ddev exec php tests/integration-check.php`, `ddev exec php tests/webpush-check.php` (Verschlüsselung und VAPID) und `ddev exec php tests/notifications-check.php` (Zeitplan und Regeln der Benachrichtigungen).
+```bash
+ddev exec php tests/integration-check.php
+ddev exec php tests/webpush-check.php
+ddev exec php tests/notifications-check.php
+ddev exec php tests/security-check.php
+```
+
+GitHub Actions runs `npm test` on every push and pull request.
+
+## Deployment
+
+`.forgejo/workflows/deploy.yml` is an optional example for Forgejo Actions: it runs the tests and then does `git pull --ff-only` on the server over SSH. It needs the secret `SSH_KEY` and the variables `SSH_HOST`, `SSH_FINGERPRINT`, `SSH_USER`, `DEPLOY_PATH` and `PRIMARY_SITE_URL`. Adapt or ignore it for other setups.
+
+`.ddev/providers/production.yaml` pulls the production database and menu files for local work (`ddev pull production`). It needs a git-ignored `.ddev/config.local.yaml`, see `.ddev/config.local.yaml.example`.
+
+Server layout:
+
+```text
+/.env
+/app
+/database
+/storage/menu
+/templates
+/web              <- document root
+```
+
+## Fonts and licenses
+
+Fonts are self-hosted (Allura, Cormorant Garamond, Inter, all SIL Open Font License). Their license texts are in `docs/licenses/`. The project itself is released under the [MIT License](LICENSE).
+
+## Kurz auf Deutsch
+
+Eine private Hochzeitswebsite in reinem PHP mit Gästelogin über den Haushaltsnamen, Anmeldung, Wunschliste, Pinnwand, Foto-Links, Menü und einem Verwaltungsbereich für das Brautpaar. Mit `ddev mysql < database/demo-seed.sql` lässt sich eine Demo mit erfundenen Daten laden (Brautpaar-Passwort `demo-password`). Die Oberfläche ist deutsch; Personendaten gehören nie ins Repository, nur in die Datenbank.

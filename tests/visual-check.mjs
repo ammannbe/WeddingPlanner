@@ -6,7 +6,7 @@ const guestLogin = process.env.TEST_GUEST_LOGIN;
 const passwordFile = process.env.TEST_COUPLE_PASSWORD_FILE;
 if (!baseUrl || !guestLogin || !passwordFile) throw new Error('Testkonfiguration fehlt');
 const couplePassword = fs.readFileSync(passwordFile, 'utf8').trim();
-const output = process.env.TEST_SCREENSHOT_DIR || '/tmp/hochzeit-visual';
+const output = process.env.TEST_SCREENSHOT_DIR || '/tmp/weddingplanner-visual';
 fs.mkdirSync(output, { recursive: true, mode: 0o700 });
 
 const browser = await chromium.launch({ headless: true });
