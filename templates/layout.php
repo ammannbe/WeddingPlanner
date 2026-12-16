@@ -38,6 +38,11 @@ $adminMenu = [
     <meta name="csrf-token" content="<?= h(Csrf::token()) ?>">
     <meta name="description" content="<?= h($siteName . ($eventDate !== '' ? ' · ' . $eventDate : '')) ?>">
     <title><?= h($fullTitle) ?></title>
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="<?= h($fullTitle) ?>">
+    <meta property="og:image" content="<?= h(site_base_url() . '/og-image.png?v=' . substr((string) @md5_file(APP_ROOT . '/web/og-image.png'), 0, 8)) ?>">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
     <?php /* https://realfavicongenerator.net */ ?>
     <link rel="icon" type="image/png" href="/favicon-96x96.png?v=b76e514f" sizes="96x96" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=b76e514f" />
