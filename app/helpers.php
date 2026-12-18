@@ -431,7 +431,7 @@ function set_content_settings(array $values): void
 
 /**
  * Kartenlink eines Programmpunkts: entweder eine fertige URL oder Koordinaten.
- * Bei Koordinaten wird auf dem Handy die Karten-App (geo:) und sonst OpenStreetMap geöffnet.
+ * Bei Koordinaten öffnet Android die Karten-App (geo:), iOS Apple Maps und sonst OpenStreetMap.
  */
 function map_link(string $value): string
 {
@@ -458,10 +458,11 @@ function map_link(string $value): string
     );
 
     return sprintf(
-        '<a class="text-link" href="%s" data-geo-url="geo:%s?q=%s" target="_blank" rel="noopener noreferrer">Karte öffnen →</a>',
+        '<a class="text-link" href="%s" data-geo-url="geo:%s?q=%s" data-apple-url="%s" target="_blank" rel="noopener noreferrer">Karte öffnen →</a>',
         h($osm),
         h($coordinates),
-        h($coordinates)
+        h($coordinates),
+        h(sprintf('https://maps.apple.com/?ll=%s&q=%s', $coordinates, $coordinates))
     );
 }
 
