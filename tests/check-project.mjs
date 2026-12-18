@@ -46,6 +46,7 @@ const expected = [
   'templates/admin_planning.php', 'app/Planning.php',
   'templates/admin_packing.php', 'app/Packing.php',
   'templates/admin_budget.php', 'app/Budget.php',
+  'templates/admin_music.php', 'app/Music.php',
   'app/QrCode.php', 'app/SwissQrBill.php',
   'web/assets/fonts/allura-latin-400-normal.woff2',
   'web/assets/fonts/cormorant-garamond-latin-400-normal.woff2',
@@ -73,12 +74,16 @@ assert(!publicFiles.some((file) => file.endsWith('.sql')), 'SQL-Dateien dürfen 
 const index = fs.readFileSync(path.join(root, 'web/index.php'), 'utf8');
 for (const route of ['/anmeldung', '/wunschliste', '/pinnwand', '/schnappschuesse', '/menu', '/brautpaar',
   '/brautpaar/einstellungen', '/brautpaar/gaeste', '/brautpaar/passwort', '/brautpaar/programm',
-  '/brautpaar/planung', '/brautpaar/packliste', '/brautpaar/budget']) {
+  '/brautpaar/planung', '/brautpaar/packliste', '/brautpaar/budget', '/brautpaar/musik', '/brautpaar/musik.csv']) {
   assert(index.includes(`'${route}'`), `Route fehlt: ${route}`);
 }
 for (const route of ['/brautpaar/budget/eintrag', '/brautpaar/budget/anlegen',
   '/brautpaar/budget/loeschen', '/brautpaar/budget/reihenfolge']) {
   assert(index.includes(`'${route}'`), `Budget-AJAX-Route fehlt: ${route}`);
+}
+for (const route of ['/brautpaar/musik/eintrag', '/brautpaar/musik/anlegen',
+  '/brautpaar/musik/loeschen', '/brautpaar/musik/reihenfolge']) {
+  assert(index.includes(`'${route}'`), `Musik-AJAX-Route fehlt: ${route}`);
 }
 for (const route of ['/brautpaar/programm/eintrag', '/brautpaar/programm/anlegen',
   '/brautpaar/programm/loeschen', '/brautpaar/programm/reihenfolge']) {
@@ -103,6 +108,7 @@ assert(schema.includes('CREATE TABLE IF NOT EXISTS planning_tasks'), 'Planungsau
 assert(schema.includes('CREATE TABLE IF NOT EXISTS packing_groups'), 'Packlistengruppen fehlen im Schema');
 assert(schema.includes('CREATE TABLE IF NOT EXISTS packing_items'), 'Packlisteneinträge fehlen im Schema');
 assert(schema.includes('CREATE TABLE IF NOT EXISTS budget_items'), 'Budgetposten fehlen im Schema');
+assert(schema.includes('CREATE TABLE IF NOT EXISTS music_tracks'), 'Lieder fehlen im Schema');
 assert(!schema.includes('accommodation'), 'Die Zimmerbuchung ist entfernt, das Schema darf keine Übernachtungstabellen mehr anlegen');
 assert(!schema.includes('group_title'), 'Budgetposten dürfen keine Gruppen mehr enthalten');
 const budgetTemplate = fs.readFileSync(path.join(root, 'templates/admin_budget.php'), 'utf8');

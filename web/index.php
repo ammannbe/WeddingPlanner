@@ -1175,6 +1175,129 @@ try {
         redirect('/brautpaar/budget');
     }
 
+    if ($path === '/brautpaar/musik' && request_method() === 'GET') {
+        Auth::requireAdmin();
+        view('admin_music', [
+            'items' => Music::items(),
+            'counts' => Music::counts(),
+        ], 'Musik');
+        exit;
+    }
+
+    if ($path === '/brautpaar/musik.csv' && request_method() === 'GET') {
+        Auth::requireAdmin();
+        sendCsv('musik-hochzeit.csv', ['Moment', 'Titel', 'Interpret', 'Fix', 'Link', 'Notiz'], array_map(
+            static fn(array $row): array => [
+                $row['moment'] ?? '', $row['title'], $row['artist'] ?? '',
+                (int) $row['fixed'] === 1 ? 'Ja' : 'Nein', $row['link'] ?? '', $row['note'] ?? '',
+            ],
+            Music::items()
+        ));
+    }
+
+    if ($path === '/brautpaar/musik/anlegen' && request_method() === 'POST') {
+        require_post();
+        Auth::requireAdmin();
+        header('Content-Type: application/json; charset=utf-8');
+        $insert = Database::connection()->prepare(
+            'INSERT INTO music_tracks (title, sort_order) VALUES (:title, :sort_order)'
+        );
+        $insert->execute(['title' => 'Neues Lied', 'sort_order' => Music::nextSortOrder()]);
+        echo json_encode([
+            'ok' => true,
+            'id' => (int) Database::connection()->lastInsertId(),
+            'title' => 'Neues Lied',
+        ] + Music::counts());
+        exit;
+    }
+
+    if ($path === '/brautpaar/musik/loeschen' && request_method() === 'POST') {
+        require_post();
+        Auth::requireAdmin();
+        header('Content-Type: application/json; charset=utf-8');
+        $itemId = (int) filter_var($_POST['item_id'] ?? 0, FILTER_VALIDATE_INT);
+        $delete = Database::connection()->prepare('DELETE FROM music_tracks WHERE id = :id');
+        $delete->execute(['id' => $itemId]);
+        echo json_encode(['ok' => true] + Music::counts());
+        exit;
+    }
+
+    if ($path === '/brautpaar/musik/eintrag' && request_method() === 'POST') {
+        require_post();
+        Auth::requireAdmin();
+        header('Content-Type: application/json; charset=utf-8');
+
+        $itemId = (int) filter_var($_POST['item_id'] ?? 0, FILTER_VALIDATE_INT);
+        if ($itemId <= 0 || !Music::itemExists($itemId)) {
+            http_response_code(404);
+            echo json_encode(['error' => 'Das Lied wurde nicht gefunden.']);
+            exit;
+        }
+
+        $moment = trim((string) ($_POST['moment'] ?? ''));
+        $title = trim((string) ($_POST['title'] ?? ''));
+        $artist = trim((string) ($_POST['artist'] ?? ''));
+        $note = trim((string) ($_POST['note'] ?? ''));
+        $link = Music::normalizeLink((string) ($_POST['link'] ?? ''));
+        if ($title === '' || text_length($title) > 190 || text_length($moment) > 120
+            || text_length($artist) > 190 || text_length($note) > 1000) {
+            http_response_code(422);
+            echo json_encode(['error' => 'Bitte Titel, Moment, Interpret und Notiz prüfen (Titel ist Pflicht).']);
+            exit;
+        }
+        if ($link === null) {
+            http_response_code(422);
+            echo json_encode(['error' => 'Der Link muss mit https:// beginnen und darf höchstens 500 Zeichen haben.']);
+            exit;
+        }
+
+        $update = Database::connection()->prepare(
+            'UPDATE music_tracks
+             SET moment = :moment, title = :title, artist = :artist, link = :link, note = :note, fixed = :fixed
+             WHERE id = :id'
+        );
+        $update->execute([
+            'moment' => $moment === '' ? null : $moment,
+            'title' => $title,
+            'artist' => $artist === '' ? null : $artist,
+            'link' => $link === '' ? null : $link,
+            'note' => $note === '' ? null : $note,
+            'fixed' => (string) ($_POST['fixed'] ?? '') === '1' ? 1 : 0,
+            'id' => $itemId,
+        ]);
+        echo json_encode(['ok' => true] + Music::counts());
+        exit;
+    }
+
+    if ($path === '/brautpaar/musik/reihenfolge' && request_method() === 'POST') {
+        require_post();
+        Auth::requireAdmin();
+        header('Content-Type: application/json; charset=utf-8');
+
+        $itemIds = array_map('intval', (array) ($_POST['item_ids'] ?? []));
+        $submittedIds = $itemIds;
+        $existingIds = array_map('intval', Database::connection()->query(
+            'SELECT id FROM music_tracks ORDER BY sort_order, id'
+        )->fetchAll(PDO::FETCH_COLUMN));
+        sort($submittedIds);
+        sort($existingIds);
+        if ($submittedIds !== $existingIds || count(array_unique($itemIds)) !== count($itemIds)) {
+            http_response_code(422);
+            echo json_encode(['error' => 'Die Reihenfolge ist nicht gültig.']);
+            exit;
+        }
+        $updateOrder = Database::connection()->prepare(
+            'UPDATE music_tracks SET sort_order = :sort_order WHERE id = :id'
+        );
+        $sortOrder = 10;
+        foreach ($itemIds as $itemId) {
+            $updateOrder->execute(['sort_order' => $sortOrder, 'id' => $itemId]);
+            $sortOrder += 10;
+        }
+        echo json_encode(['ok' => true]);
+        exit;
+    }
+
     if ($path === '/brautpaar/einstellungen/qr-rechnung' && request_method() === 'POST') {
         require_post();
         Auth::requireAdmin();

@@ -37,3 +37,8 @@ INSERT INTO wishlist_items (title, description, sort_order) VALUES
 ('Honeymoon', 'A contribution to our trip.', 10),
 ('Cooking class for two', 'Something to enjoy together.', 20),
 ('Garden bench', 'For lazy summer evenings.', 30);
+
+INSERT INTO music_tracks (moment, title, artist, fixed, sort_order) VALUES
+('Einzug', 'Canon in D', 'Johann Pachelbel', 1, 10),
+('Eröffnungstanz', 'Can''t Help Falling in Love', 'Elvis Presley', 1, 20),
+('Party', 'September', 'Earth, Wind & Fire', 0, 30);

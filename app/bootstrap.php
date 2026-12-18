@@ -13,6 +13,7 @@ require APP_ROOT . '/app/Settings.php';
 require APP_ROOT . '/app/Planning.php';
 require APP_ROOT . '/app/Packing.php';
 require APP_ROOT . '/app/Budget.php';
+require APP_ROOT . '/app/Music.php';
 require APP_ROOT . '/app/Mailer.php';
 require APP_ROOT . '/app/WebPush.php';
 require APP_ROOT . '/app/Notifications.php';

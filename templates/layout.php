@@ -24,6 +24,7 @@ $adminMenu = [
         '/brautpaar/wunschliste' => 'Wunschliste',
         '/brautpaar/pinnwand' => 'Pinnwand',
         '/brautpaar/menu' => 'Hochzeitsmenü',
+        '/brautpaar/musik' => 'Musik',
     ],
     'Verwaltung' => ['/brautpaar/einstellungen' => 'Einstellungen'],
 ];
