@@ -64,6 +64,7 @@ final class Database
             self::migratePhotoWindows();
             self::migrateWishlistLimit();
             self::migrateGuestChecklist();
+            self::migrateMusic();
             return;
         }
 
@@ -89,6 +90,7 @@ final class Database
         self::migratePhotoWindows();
         self::migrateWishlistLimit();
         self::migrateGuestChecklist();
+        self::migrateMusic();
     }
 
     /** Adds the "done" flags (invitation, place card, thank-you card) to guest households. */
@@ -166,6 +168,37 @@ final class Database
                 $copy->execute(['setting_key' => $target, 'setting_value' => $value]);
             }
         }
+
+        $insert = $pdo->prepare('INSERT IGNORE INTO schema_migrations (version) VALUES (:version)');
+        $insert->execute(['version' => $migrationVersion]);
+    }
+
+    /** Creates the song list of the couple (table is also part of schema.sql for fresh installs). */
+    private static function migrateMusic(): void
+    {
+        $pdo = self::connection();
+        $migrationVersion = hash('sha256', 'music-tracks-v1');
+        $migrationCheck = $pdo->prepare('SELECT version FROM schema_migrations WHERE version = :version');
+        $migrationCheck->execute(['version' => $migrationVersion]);
+        if ($migrationCheck->fetchColumn() !== false) {
+            return;
+        }
+
+        $pdo->exec(
+            'CREATE TABLE IF NOT EXISTS music_tracks (
+                id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+                moment VARCHAR(120) NULL,
+                title VARCHAR(190) NOT NULL,
+                artist VARCHAR(190) NULL,
+                link VARCHAR(500) NULL,
+                note VARCHAR(1000) NULL,
+                fixed TINYINT(1) NOT NULL DEFAULT 0,
+                sort_order SMALLINT UNSIGNED NOT NULL DEFAULT 100,
+                created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                KEY music_tracks_order (sort_order)
+             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
+        );
 
         $insert = $pdo->prepare('INSERT IGNORE INTO schema_migrations (version) VALUES (:version)');
         $insert->execute(['version' => $migrationVersion]);

@@ -481,6 +481,167 @@
     });
   }
 
+  /** Liedliste im Brautpaar-Bereich: automatisches Speichern, Sortieren, Hinzufügen, Löschen und Kopieren. */
+  function initMusicList(root) {
+    const musicList = root.querySelector('[data-music-list]');
+    if (!musicList) return;
+    const csrf = musicList.querySelector('input[name="_csrf"]')?.value || '';
+    const rows = musicList.querySelector('[data-repeatable-list]');
+    const rowTemplate = root.querySelector('[data-music-row-template]');
+    const emptyHint = musicList.querySelector('[data-music-empty]');
+    const listState = musicList.querySelector('[data-music-list-state]');
+    const saveTimers = new WeakMap();
+    let orderTimer = null;
+
+    const updateCounts = (data) => {
+      if (typeof data.total === 'number') {
+        root.querySelectorAll('[data-music-total]').forEach((output) => { output.textContent = String(data.total); });
+      }
+      if (typeof data.fixed === 'number') {
+        root.querySelectorAll('[data-music-fixed]').forEach((output) => { output.textContent = String(data.fixed); });
+      }
+    };
+
+    const valuesOf = (row) => Object.fromEntries(
+      [...row.querySelectorAll('[data-music-field]')].map((field) => [
+        field.dataset.musicField,
+        field.type === 'checkbox' ? (field.checked ? '1' : '0') : field.value.trim(),
+      ]),
+    );
+
+    const saveRow = async (row) => {
+      window.clearTimeout(saveTimers.get(row));
+      if (!row || !row.isConnected) return;
+      const fields = valuesOf(row);
+      const snapshot = JSON.stringify(fields);
+      if (snapshot === row.dataset.savedMusic || !fields.title) return;
+
+      const saved = await saveFragment(
+        '/brautpaar/musik/eintrag',
+        csrf,
+        row.querySelector('[data-music-state]'),
+        { item_id: row.dataset.musicItem, ...fields },
+        updateCounts,
+      );
+      if (saved) row.dataset.savedMusic = snapshot;
+    };
+
+    const trackRow = (row) => {
+      row.dataset.savedMusic = JSON.stringify(valuesOf(row));
+      row.querySelectorAll('input[type="text"]').forEach((field) => {
+        field.addEventListener('keydown', (event) => {
+          if (event.key === 'Enter') { event.preventDefault(); field.blur(); }
+        });
+      });
+    };
+    rows?.querySelectorAll('[data-music-item]').forEach(trackRow);
+
+    musicList.addEventListener('input', (event) => {
+      const field = event.target.closest('[data-music-field]');
+      const row = field?.closest('[data-music-item]');
+      if (!row || field.type === 'checkbox') return;
+      window.clearTimeout(saveTimers.get(row));
+      saveTimers.set(row, window.setTimeout(() => saveRow(row), 650));
+    });
+
+    musicList.addEventListener('change', (event) => {
+      const row = event.target.closest('[data-music-field]')?.closest('[data-music-item]');
+      if (row) saveRow(row);
+    });
+
+    musicList.addEventListener('focusout', (event) => {
+      const row = event.target.closest('[data-music-field]')?.closest('[data-music-item]');
+      if (row) saveRow(row);
+    });
+
+    const saveOrder = () => {
+      const itemIds = [...(rows?.querySelectorAll('[data-music-item]') || [])]
+        .map((row) => row.dataset.musicItem)
+        .filter(Boolean);
+      if (!itemIds.length) return;
+      window.clearTimeout(orderTimer);
+      orderTimer = window.setTimeout(() => {
+        saveFragment('/brautpaar/musik/reihenfolge', csrf, listState, { 'item_ids[]': itemIds });
+      }, 300);
+    };
+
+    musicList.addEventListener('rows-reordered', saveOrder);
+
+    /** Legt das Lied serverseitig an und schiebt es danach an die gewünschte Stelle. */
+    const addRow = (reference) => {
+      if (!rowTemplate || !rows) return;
+      saveFragment('/brautpaar/musik/anlegen', csrf, listState, {}, (data) => {
+        const holder = document.createElement('div');
+        holder.innerHTML = rowTemplate.innerHTML.replaceAll('__id__', String(data.id));
+        const row = holder.firstElementChild;
+        row.querySelector('[data-music-field="title"]').value = data.title;
+        if (reference) reference.before(row); else rows.append(row);
+        trackRow(row);
+        if (emptyHint) emptyHint.hidden = true;
+        updateCounts(data);
+        row.querySelector('[data-music-field="title"]')?.select();
+        if (reference) saveOrder();
+      });
+    };
+
+    /** Textliste für DJ oder Band: pro Moment ein Block, fixe Lieder markiert. */
+    const listAsText = () => {
+      const blocks = new Map();
+      rows?.querySelectorAll('[data-music-item]').forEach((row) => {
+        const values = valuesOf(row);
+        const moment = values.moment || 'Ohne Moment';
+        const line = [
+          `${values.artist ? `${values.artist} – ` : ''}${values.title}`,
+          values.fixed === '1' ? ' (fix)' : '',
+          values.note ? ` · ${values.note}` : '',
+          values.link ? ` · ${values.link}` : '',
+        ].join('');
+        if (!blocks.has(moment)) blocks.set(moment, []);
+        blocks.get(moment).push(`- ${line}`);
+      });
+      return [...blocks.entries()].map(([moment, lines]) => `${moment}\n${lines.join('\n')}`).join('\n\n');
+    };
+
+    musicList.addEventListener('click', async (event) => {
+      if (event.target.closest('[data-music-add]')) {
+        addRow(null);
+        return;
+      }
+
+      const copy = event.target.closest('[data-music-copy]');
+      if (copy) {
+        const text = listAsText();
+        if (!text) return;
+        try {
+          await navigator.clipboard.writeText(text);
+          if (listState) { listState.textContent = 'Liste kopiert'; listState.className = 'save-state is-saved'; }
+        } catch (_) {
+          if (listState) { listState.textContent = 'Kopieren wird vom Browser blockiert'; listState.className = 'save-state is-error'; }
+        }
+        return;
+      }
+
+      const insert = event.target.closest('[data-repeatable-insert-before]');
+      if (insert) {
+        addRow(insert.closest('[data-music-item]'));
+        return;
+      }
+
+      const remove = event.target.closest('[data-music-delete]');
+      const row = remove?.closest('[data-music-item]');
+      if (!row) return;
+      const title = row.querySelector('[data-music-field="title"]')?.value.trim() || 'Lied';
+      if (!window.confirm(`„${title}“ wirklich löschen?`)) return;
+      saveFragment('/brautpaar/musik/loeschen', csrf, row.querySelector('[data-music-state]'), {
+        item_id: row.dataset.musicItem,
+      }, (data) => {
+        row.remove();
+        if (emptyHint) emptyHint.hidden = Boolean(rows?.querySelector('[data-music-item]'));
+        updateCounts(data);
+      });
+    });
+  }
+
   /** Wunschliste im Brautpaar-Bereich: automatisches Speichern, Sortieren, Hinzufügen und Löschen. */
   /**
    * Speichert Formulare mit data-autosave automatisch (Änderung eines Feldes, bei Textfeldern mit kurzer Pause).
@@ -1118,6 +1279,7 @@
     initGeoLinks(root);
     initPackingList(root);
     initBudgetList(root);
+    initMusicList(root);
     initWishlistAdmin(root);
     initGuestChecklist(root);
     initAutosaveForms(root);

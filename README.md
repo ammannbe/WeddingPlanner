@@ -15,7 +15,7 @@ A small, self-hosted wedding website in plain PHP: guest login, RSVP, wishlist, 
 **For the couple** (`/brautpaar`, password stored in the database)
 - Guest list with households, roles (child, toastmaster, witness) and a checklist for invitation, place card and thank-you card
 - RSVP overview and CSV export, wishlist and limit management, wall moderation
-- Planning timeline, packing list, budget, internal programme
+- Planning timeline, packing list, budget, internal programme, song list (with copy and CSV export)
 - Settings for dates, contacts, bank details (with generated Swiss QR bill), release windows for menu, photos and wall
 - Forms save automatically
 
