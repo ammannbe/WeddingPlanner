@@ -235,12 +235,19 @@
   }
 
   function initGeoLinks(root) {
-    // Auf Touchgeraeten oeffnet der geo:-Link die installierte Karten-App, sonst bleibt es bei OpenStreetMap.
-    if (!window.matchMedia('(hover: none) and (pointer: coarse)').matches) return;
+    // Android oeffnet geo: in der Karten-App, iOS kennt geo: nicht und bekommt Apple Maps, sonst bleibt es bei OpenStreetMap.
+    const isIos = /iPhone|iPad|iPod/.test(navigator.userAgent)
+      || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const isAndroid = /Android/i.test(navigator.userAgent);
+    if (!isIos && !isAndroid) return;
     root.querySelectorAll('a[data-geo-url]').forEach((link) => {
-      link.href = link.dataset.geoUrl;
-      link.removeAttribute('target');
-      link.removeAttribute('rel');
+      const url = isIos ? link.dataset.appleUrl : link.dataset.geoUrl;
+      if (!url) return;
+      link.href = url;
+      if (isAndroid) {
+        link.removeAttribute('target');
+        link.removeAttribute('rel');
+      }
     });
   }
 
