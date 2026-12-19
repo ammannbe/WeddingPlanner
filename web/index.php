@@ -285,11 +285,13 @@ try {
         $statement->execute(['group_id' => (int) $group['id'], 'own_group_id' => (int) $group['id']]);
         $items = $statement->fetchAll();
         $chosen = array_values(array_filter($items, static fn (array $item): bool => $item['reservation_id'] !== null));
+        // Payment details only appear once the household has chosen a wish.
+        $showBank = $chosen !== [];
         view('wishlist', ['group' => $group, 'items' => $items, 'chosen' => $chosen, 'bank' => [
-            'iban' => setting('bank_iban', ''),
-            'account_holders' => setting('bank_account_holders', ''),
-            'address' => setting('bank_address', ''),
-            'has_qr' => trim((string) setting('bank_qr_svg', '')) !== '',
+            'iban' => $showBank ? setting('bank_iban', '') : '',
+            'account_holders' => $showBank ? setting('bank_account_holders', '') : '',
+            'address' => $showBank ? setting('bank_address', '') : '',
+            'has_qr' => $showBank && trim((string) setting('bank_qr_svg', '')) !== '',
         ]], 'Wunschliste');
         exit;
     }
@@ -377,7 +379,14 @@ try {
 
     if ($path === '/bank-qr.svg' && request_method() === 'GET') {
         if (!Auth::isAdmin()) {
-            Auth::requireGuest();
+            $qrGroup = Auth::requireGuest();
+            // Guests only get the payment QR code after choosing a wish.
+            $reservations = Database::connection()->prepare('SELECT COUNT(*) FROM wishlist_reservations WHERE group_id = :group_id');
+            $reservations->execute(['group_id' => (int) $qrGroup['id']]);
+            if ((int) $reservations->fetchColumn() === 0) {
+                http_response_code(404);
+                exit;
+            }
         }
         $svg = trim((string) setting('bank_qr_svg', ''));
         if ($svg === '' || !str_starts_with($svg, '<svg')) {

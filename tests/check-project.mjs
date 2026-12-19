@@ -129,6 +129,7 @@ assert(fs.existsSync(path.join(root, 'web/sw.js')) && index.includes("'/offline'
 const layoutTemplate = fs.readFileSync(path.join(root, 'templates/layout.php'), 'utf8');
 const swSource = fs.readFileSync(path.join(root, 'web/sw.js'), 'utf8');
 assert(layoutTemplate.includes('/assets/styles.css?v=<?= h(asset_version()) ?>">'), 'Die CSS-URL muss die Asset-Version genau einmal enthalten');
+assert(index.includes('$showBank = $chosen !== [];') && index.includes('Guests only get the payment QR code after choosing a wish.'), 'Bankangaben und Zahlungs-QR dürfen erst nach der Auswahl eines Wunsches erscheinen');
 const securitySource = fs.readFileSync(path.join(root, 'app/Security.php'), 'utf8');
 assert(securitySource.includes("img-src 'self' data: https://tile.openstreetmap.org;"), 'Die CSP muss OpenStreetMap-Kacheln (und nur diese externe Bildquelle) erlauben');
 assert(appScript.includes('In Karten-App öffnen') && appScript.includes('In Google Maps öffnen') && appScript.includes('In OpenStreetMap öffnen') && !/maps\.google|google\.com\/maps/.test(fs.readFileSync(path.join(root, 'app/helpers.php'), 'utf8')), 'Der Kartendialog braucht beide Fusszeilen-Links, und map_link() darf nicht direkt auf externe Karten zeigen');
