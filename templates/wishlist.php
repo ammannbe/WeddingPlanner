@@ -2,7 +2,7 @@
 <section class="page-heading reveal-up">
     <h1>Wunschliste</h1>
     <?php if (!$hasChoice): ?>
-        <p><?= h(you('Das grösste Geschenk ist, diesen Tag mit euch zu feiern. Wenn ihr uns darüber hinaus eine Freude machen möchtet, könnt ihr einen Wunsch auswählen und euch mit einem finanziellen Zustupf daran beteiligen. Jeder Haushalt kann einen Wunsch wählen; ihr bestimmt den Betrag selbst.', 'Das grösste Geschenk ist, diesen Tag mit dir zu feiern. Wenn du uns darüber hinaus eine Freude machen möchtest, kannst du einen Wunsch auswählen und dich mit einem finanziellen Zustupf daran beteiligen. Jeder Haushalt kann einen Wunsch wählen; du bestimmst den Betrag selbst.')) ?></p>
+        <p><?= h(you('Das grösste Geschenk ist, diesen Tag mit euch zu feiern. Wenn ihr uns darüber hinaus eine Freude machen möchtet, könnt ihr einen Wunsch auswählen und euch mit einem finanziellen Zustupf daran beteiligen.', 'Das grösste Geschenk ist, diesen Tag mit dir zu feiern. Wenn du uns darüber hinaus eine Freude machen möchtest, kannst du einen Wunsch auswählen und dich mit einem finanziellen Zustupf daran beteiligen.')) ?></p>
     <?php endif; ?>
 </section>
 
