@@ -33,7 +33,7 @@ try {
             redirect('/brautpaar');
         }
         if ($name === '' || text_length($name) > 190 || !Auth::loginGuest($name)) {
-            flash('error', 'Die Anmeldung war nicht möglich. Bitte den Namen genau so eingeben, wie er auf dem Umschlag der Einladung steht.');
+            flash('error', 'Die Anmeldung war nicht möglich. Bitte den Namen genau so eingeben, wie er auf dem Couvert der Einladung steht.');
             redirect('/');
         }
         redirect('/willkommen');
@@ -41,7 +41,7 @@ try {
 
     if (preg_match('#^/einladung/(\d+)\.([A-Za-z0-9_-]{20,64})$#', $path, $matches) === 1 && request_method() === 'GET') {
         if (!Auth::loginGuestByLink((int) $matches[1], $matches[2])) {
-            flash('error', 'Dieser Login-Link ist ungültig. Bitte den Namen gemäss Umschlag der Einladung eingeben.');
+            flash('error', 'Dieser Login-Link ist ungültig. Bitte den Namen gemäss Couvert der Einladung eingeben.');
             redirect('/');
         }
         redirect('/willkommen');
