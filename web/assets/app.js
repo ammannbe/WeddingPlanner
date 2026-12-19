@@ -718,6 +718,15 @@
       });
       form.addEventListener('input', (event) => {
         if (event.target.matches('textarea')) schedule(1500);
+  /** Füllt die Wunsch-Balken aus data-percent (die CSP erlaubt kein Inline-style) und animiert sie goldig von 0 an. */
+  function initWishMeters(root) {
+    const fills = [...root.querySelectorAll('.wish-meter-fill[data-percent]')];
+    if (!fills.length) return;
+    window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
+      fills.forEach((fill) => { fill.style.width = `${Math.min(100, Math.max(0, Number(fill.dataset.percent) || 0))}%`; });
+    }));
+  }
+
       });
       form.addEventListener('submit', (event) => {
         event.preventDefault();
@@ -1356,6 +1365,7 @@
         return;
       }
       event.preventDefault();
+    initWishMeters(root);
 
       const submitter = event.submitter instanceof HTMLElement ? event.submitter : null;
       const formData = new FormData(form, submitter || undefined);

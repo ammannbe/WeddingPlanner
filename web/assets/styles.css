@@ -328,9 +328,9 @@ input:focus, textarea:focus { border-color: var(--gold); box-shadow: 0 0 0 3px r
 .wish-card.is-full { opacity: .78; }
 .wishlist-thanks { display: grid; gap: 1rem; margin-bottom: 1rem; }
 .wish-meter { margin-top: .9rem; }
-.wish-meter-track { height: .55rem; border-radius: 999px; background: rgba(94, 70, 54, .12); overflow: hidden; }
-.wish-meter-fill { display: block; height: 100%; border-radius: inherit; background: var(--sage, #878f7a); transition: width .3s ease; }
-.wish-meter.is-full .wish-meter-fill { background: var(--gold, #d99b28); }
+.wish-meter-track { height: .55rem; border-radius: 999px; background: rgba(217, 155, 40, .14); overflow: hidden; }
+.wish-meter-fill { display: block; width: 0; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--gold-soft, #f2c76a), var(--gold, #d99b28)); transition: width .9s ease-out; }
+@media (prefers-reduced-motion: reduce) { .wish-meter-fill { transition: none; } }
 .wish-meter .reservation-capacity { margin: .4rem 0 0; }
 .wish-card .button[disabled] { width: 100%; cursor: not-allowed; opacity: .6; }
 .wish-card > div, .wish-action { width: 100%; }
