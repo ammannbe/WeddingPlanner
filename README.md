@@ -116,7 +116,7 @@ Server layout:
 
 ## Fonts and licenses
 
-Fonts are self-hosted (Allura, Cormorant Garamond, Inter, all SIL Open Font License). Their license texts are in `docs/licenses/`. The project itself is released under the [MIT License](LICENSE).
+Fonts are self-hosted (Allura, Cormorant Garamond, Inter, all SIL Open Font License). Their license texts are in `docs/licenses/`. The map popup uses [Leaflet](https://leafletjs.com) (BSD 2-Clause, self-hosted in `web/assets/vendor/leaflet/`) with OpenStreetMap tiles. Leaflet and the tiles load only after a guest clicks a map link, so no map server is contacted before that. The project itself is released under the [MIT License](LICENSE).
 
 ## Kurz auf Deutsch
 

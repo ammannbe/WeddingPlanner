@@ -51,6 +51,7 @@ const expected = [
   'web/assets/fonts/allura-latin-400-normal.woff2',
   'web/assets/fonts/cormorant-garamond-latin-400-normal.woff2',
   'web/assets/fonts/inter-latin-400-normal.woff2',
+  'web/assets/vendor/leaflet/leaflet.js', 'web/assets/vendor/leaflet/leaflet.css', 'docs/licenses/LEAFLET-BSD-2-Clause.txt',
 ];
 for (const file of expected) assert(fs.existsSync(path.join(root, file)), `Fehlende Datei: ${file}`);
 
@@ -128,6 +129,9 @@ assert(fs.existsSync(path.join(root, 'web/sw.js')) && index.includes("'/offline'
 const layoutTemplate = fs.readFileSync(path.join(root, 'templates/layout.php'), 'utf8');
 const swSource = fs.readFileSync(path.join(root, 'web/sw.js'), 'utf8');
 assert(layoutTemplate.includes('/assets/styles.css?v=<?= h(asset_version()) ?>">'), 'Die CSS-URL muss die Asset-Version genau einmal enthalten');
+const securitySource = fs.readFileSync(path.join(root, 'app/Security.php'), 'utf8');
+assert(securitySource.includes("img-src 'self' data: https://tile.openstreetmap.org;"), 'Die CSP muss OpenStreetMap-Kacheln (und nur diese externe Bildquelle) erlauben');
+assert(!/geo:|maps\.apple\.com|google\.com\/maps/.test(appScript + fs.readFileSync(path.join(root, 'app/helpers.php'), 'utf8')), 'Kartenlinks dürfen nicht auf externe Karten-Apps zeigen');
 assert(/credentials: 'omit'/.test(swSource) && !/'\/offline',\s*\]/.test(swSource), 'Die Offline-Seite muss ohne Cookies zwischengespeichert werden');
 const manifestIcons = JSON.parse(fs.readFileSync(path.join(root, 'web/site.webmanifest'), 'utf8')).icons || [];
 assert(manifestIcons.some((icon) => String(icon.purpose || 'any').split(' ').includes('any'))

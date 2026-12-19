@@ -234,20 +234,96 @@
     });
   }
 
+  const LEAFLET_VERSION = '1.9.4';
+  let leafletPromise = null;
+  let mapDialog = null;
+  let mapInstance = null;
+  let mapMarker = null;
+
+  /** Laedt Leaflet erst beim ersten Klick auf einen Kartenlink (kein Aufruf von Kartenservern vorher). */
+  function loadLeaflet() {
+    if (window.L) return Promise.resolve();
+    if (!leafletPromise) {
+      leafletPromise = new Promise((resolve, reject) => {
+        const css = document.createElement('link');
+        css.rel = 'stylesheet';
+        css.href = `/assets/vendor/leaflet/leaflet.css?v=${LEAFLET_VERSION}`;
+        document.head.append(css);
+        const script = document.createElement('script');
+        script.src = `/assets/vendor/leaflet/leaflet.js?v=${LEAFLET_VERSION}`;
+        script.onload = () => resolve();
+        script.onerror = () => { leafletPromise = null; reject(new Error('Leaflet konnte nicht geladen werden')); };
+        document.head.append(script);
+      });
+    }
+    return leafletPromise;
+  }
+
+  function buildMapDialog() {
+    const dialog = document.createElement('dialog');
+    dialog.className = 'map-dialog';
+    dialog.setAttribute('aria-labelledby', 'map-dialog-title');
+    dialog.innerHTML = '<div class="map-dialog-head"><h2 id="map-dialog-title"></h2>'
+      + '<button type="button" class="map-dialog-close" data-dialog-close aria-label="Karte schliessen">&times;</button></div>'
+      + '<div class="map-canvas" role="region" aria-label="Karte"></div>'
+      + '<p class="map-error" hidden>Die Karte konnte nicht geladen werden. Bitte versucht es später noch einmal.</p>';
+    dialog.addEventListener('click', (event) => {
+      if (event.target === dialog || event.target.closest('[data-dialog-close]')) dialog.close();
+    });
+    document.body.append(dialog);
+    return dialog;
+  }
+
+  async function openMap(lat, lon, title) {
+    if (typeof HTMLDialogElement === 'undefined') return false;
+    if (!mapDialog) mapDialog = buildMapDialog();
+    const canvas = mapDialog.querySelector('.map-canvas');
+    const error = mapDialog.querySelector('.map-error');
+    mapDialog.querySelector('#map-dialog-title').textContent = title || 'Karte';
+    error.hidden = true;
+    canvas.hidden = false;
+    if (!mapDialog.open) mapDialog.showModal();
+
+    try {
+      await loadLeaflet();
+    } catch (exception) {
+      canvas.hidden = true;
+      error.hidden = false;
+      return true;
+    }
+
+    const L = window.L;
+    const position = [lat, lon];
+    if (!mapInstance) {
+      mapInstance = L.map(canvas, { center: position, zoom: 16, attributionControl: true });
+      mapInstance.attributionControl.setPrefix(false);
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        referrerPolicy: 'strict-origin-when-cross-origin',
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap-Mitwirkende</a>',
+      }).addTo(mapInstance);
+      mapMarker = L.marker(position, {
+        keyboard: false,
+        icon: L.divIcon({ className: 'map-pin', html: '<span></span>', iconSize: [30, 30], iconAnchor: [15, 36] }),
+      }).addTo(mapInstance);
+    } else {
+      mapMarker.setLatLng(position);
+    }
+    // Der Dialog war beim Erzeugen noch ohne Groesse; Ansicht neu berechnen und auf den Pin setzen.
+    mapInstance.invalidateSize();
+    mapInstance.setView(position, 16, { animate: false });
+    return true;
+  }
+
   function initGeoLinks(root) {
-    // Android oeffnet geo: in der Karten-App, iOS kennt geo: nicht und bekommt Apple Maps, sonst bleibt es bei OpenStreetMap.
-    const isIos = /iPhone|iPad|iPod/.test(navigator.userAgent)
-      || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-    const isAndroid = /Android/i.test(navigator.userAgent);
-    if (!isIos && !isAndroid) return;
-    root.querySelectorAll('a[data-geo-url]').forEach((link) => {
-      const url = isIos ? link.dataset.appleUrl : link.dataset.geoUrl;
-      if (!url) return;
-      link.href = url;
-      if (isAndroid) {
-        link.removeAttribute('target');
-        link.removeAttribute('rel');
-      }
+    root.querySelectorAll('a[data-map-lat]').forEach((link) => {
+      link.addEventListener('click', (event) => {
+        const lat = Number.parseFloat(link.dataset.mapLat);
+        const lon = Number.parseFloat(link.dataset.mapLon);
+        if (!Number.isFinite(lat) || !Number.isFinite(lon) || typeof HTMLDialogElement === 'undefined') return;
+        event.preventDefault();
+        openMap(lat, lon, link.dataset.mapTitle || '');
+      });
     });
   }
 
@@ -642,6 +718,15 @@
     });
   }
 
+  /** Füllt die Wunsch-Balken aus data-percent (die CSP erlaubt kein Inline-style) und animiert sie goldig von 0 an. */
+  function initWishMeters(root) {
+    const fills = [...root.querySelectorAll('.wish-meter-fill[data-percent]')];
+    if (!fills.length) return;
+    window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
+      fills.forEach((fill) => { fill.style.width = `${Math.min(100, Math.max(0, Number(fill.dataset.percent) || 0))}%`; });
+    }));
+  }
+
   /** Wunschliste im Brautpaar-Bereich: automatisches Speichern, Sortieren, Hinzufügen und Löschen. */
   /**
    * Speichert Formulare mit data-autosave automatisch (Änderung eines Feldes, bei Textfeldern mit kurzer Pause).
@@ -718,15 +803,6 @@
       });
       form.addEventListener('input', (event) => {
         if (event.target.matches('textarea')) schedule(1500);
-  /** Füllt die Wunsch-Balken aus data-percent (die CSP erlaubt kein Inline-style) und animiert sie goldig von 0 an. */
-  function initWishMeters(root) {
-    const fills = [...root.querySelectorAll('.wish-meter-fill[data-percent]')];
-    if (!fills.length) return;
-    window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
-      fills.forEach((fill) => { fill.style.width = `${Math.min(100, Math.max(0, Number(fill.dataset.percent) || 0))}%`; });
-    }));
-  }
-
       });
       form.addEventListener('submit', (event) => {
         event.preventDefault();
@@ -1289,6 +1365,7 @@
     initPackingList(root);
     initBudgetList(root);
     initMusicList(root);
+    initWishMeters(root);
     initWishlistAdmin(root);
     initGuestChecklist(root);
     initAutosaveForms(root);
@@ -1365,7 +1442,6 @@
         return;
       }
       event.preventDefault();
-    initWishMeters(root);
 
       const submitter = event.submitter instanceof HTMLElement ? event.submitter : null;
       const formData = new FormData(form, submitter || undefined);

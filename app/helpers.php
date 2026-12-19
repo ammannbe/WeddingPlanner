@@ -431,9 +431,10 @@ function set_content_settings(array $values): void
 
 /**
  * Kartenlink eines Programmpunkts: entweder eine fertige URL oder Koordinaten.
- * Bei Koordinaten öffnet Android die Karten-App (geo:), iOS Apple Maps und sonst OpenStreetMap.
+ * Bei Koordinaten öffnet ein Klick eine OpenStreetMap-Karte direkt auf der Seite (Dialog, siehe app.js).
+ * Ohne JavaScript führt der Link auf openstreetmap.org.
  */
-function map_link(string $value): string
+function map_link(string $value, string $title = ''): string
 {
     $value = trim($value);
     if ($value === '') {
@@ -449,20 +450,13 @@ function map_link(string $value): string
     }
 
     [$latitude, $longitude] = explode(',', $coordinates);
-    $osm = sprintf(
-        'https://www.openstreetmap.org/?mlat=%s&mlon=%s#map=17/%s/%s',
-        $latitude,
-        $longitude,
-        $latitude,
-        $longitude
-    );
 
     return sprintf(
-        '<a class="text-link" href="%s" data-geo-url="geo:%s?q=%s" data-apple-url="%s" target="_blank" rel="noopener noreferrer">Karte öffnen →</a>',
-        h($osm),
-        h($coordinates),
-        h($coordinates),
-        h(sprintf('https://maps.apple.com/?ll=%s&q=%s', $coordinates, $coordinates))
+        '<a class="text-link" href="%s" data-map-lat="%s" data-map-lon="%s" data-map-title="%s" target="_blank" rel="noopener noreferrer">Karte öffnen →</a>',
+        h(sprintf('https://www.openstreetmap.org/?mlat=%s&mlon=%s#map=17/%s/%s', $latitude, $longitude, $latitude, $longitude)),
+        h($latitude),
+        h($longitude),
+        h(trim($title))
     );
 }
 
