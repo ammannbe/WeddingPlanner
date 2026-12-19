@@ -264,7 +264,7 @@
     dialog.className = 'map-dialog';
     dialog.setAttribute('aria-labelledby', 'map-dialog-title');
     dialog.innerHTML = '<div class="map-dialog-head"><h2 id="map-dialog-title"></h2>'
-      + '<button type="button" class="map-dialog-close" data-dialog-close aria-label="Karte schliessen">&times;</button></div>'
+      + '<button type="button" class="map-dialog-close" data-dialog-close aria-label="Karte schliessen"></button></div>'
       + '<div class="map-canvas" role="region" aria-label="Karte"></div>'
       + '<p class="map-error" hidden>Die Karte konnte nicht geladen werden. Bitte versucht es später noch einmal.</p>'
       + '<div class="map-dialog-foot">'

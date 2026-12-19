@@ -98,7 +98,7 @@ $activeGroups = array_values(array_filter($groups, static fn (array $group): boo
             <div class="guest-actions">
                 <a class="button button-secondary" href="/brautpaar/gaeste/<?= (int) $group['id'] ?>">Bearbeiten</a>
                 <details class="action-menu" data-action-menu>
-                    <summary aria-label="Weitere Aktionen für <?= h($group['display_name']) ?>"><span aria-hidden="true">⋯</span></summary>
+                    <summary aria-label="Weitere Aktionen für <?= h($group['display_name']) ?>"><span class="action-menu-dots" aria-hidden="true"></span></summary>
                     <div class="action-menu-list">
                         <?php if ($group['active']): ?>
                             <button class="link-button" type="button" data-copy="<?= h(guest_login_url((int) $group['id'], (string) $group['normalized_login'])) ?>" title="Persönlichen Login-Link in die Zwischenablage kopieren"><span>Login-Link kopieren</span></button>
