@@ -430,15 +430,20 @@ function set_content_settings(array $values): void
 }
 
 /**
- * Kartenlink eines Programmpunkts: entweder eine fertige URL oder Koordinaten.
- * Bei Koordinaten öffnet ein Klick eine OpenStreetMap-Karte direkt auf der Seite (Dialog, siehe app.js).
+ * Kartenlink eines Programmpunkts: Koordinaten, eine fertige URL und/oder ein eigener Google-Maps-Link.
+ * Bei Koordinaten öffnet ein Klick eine OpenStreetMap-Karte direkt auf der Seite (Dialog, siehe app.js);
+ * ein hinterlegter Google-Maps-Link ersetzt dort den aus den Koordinaten gebauten Link.
  * Ohne JavaScript führt der Link auf openstreetmap.org.
  */
-function map_link(string $value, string $title = ''): string
+function map_link(string $value, string $title = '', string $googleUrl = ''): string
 {
     $value = trim($value);
-    if ($value === '') {
+    $googleUrl = Settings::normalizeGoogleMapsUrl($googleUrl) ?? '';
+    if ($value === '' && $googleUrl === '') {
         return '';
+    }
+    if ($value === '') {
+        $value = $googleUrl;
     }
 
     $coordinates = Settings::parseCoordinates($value);
@@ -452,11 +457,12 @@ function map_link(string $value, string $title = ''): string
     [$latitude, $longitude] = explode(',', $coordinates);
 
     return sprintf(
-        '<a class="text-link" href="%s" data-map-lat="%s" data-map-lon="%s" data-map-title="%s" target="_blank" rel="noopener noreferrer">Karte öffnen →</a>',
+        '<a class="text-link" href="%s" data-map-lat="%s" data-map-lon="%s" data-map-title="%s"%s target="_blank" rel="noopener noreferrer">Karte öffnen →</a>',
         h(sprintf('https://www.openstreetmap.org/?mlat=%s&mlon=%s#map=17/%s/%s', $latitude, $longitude, $latitude, $longitude)),
         h($latitude),
         h($longitude),
-        h(trim($title))
+        h(trim($title)),
+        $googleUrl === '' ? '' : sprintf(' data-map-google="%s"', h($googleUrl))
     );
 }
 

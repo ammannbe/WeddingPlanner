@@ -573,7 +573,7 @@ try {
         $locations = Settings::locations();
         $entry = [
             'id' => bin2hex(random_bytes(6)),
-            'time' => '', 'title' => '', 'name' => '', 'address' => '', 'map_url' => '', 'note' => '',
+            'time' => '', 'title' => '', 'name' => '', 'address' => '', 'map_url' => '', 'google_maps_url' => '', 'note' => '',
             'public' => true,
         ];
         $locations[] = $entry;

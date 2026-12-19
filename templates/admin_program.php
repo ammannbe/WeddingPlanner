@@ -29,7 +29,8 @@
                         <label class="field"><span class="field-label">Titel</span><input type="text" data-location-field="title" maxlength="300" value="<?= h($location['title'] ?? '') ?>"></label>
                         <label class="field"><span class="field-label">Ort</span><input type="text" data-location-field="name" maxlength="300" value="<?= h($location['name'] ?? '') ?>"></label>
                         <label class="field"><span class="field-label">Adresse</span><input type="text" data-location-field="address" maxlength="300" value="<?= h($location['address'] ?? '') ?>"></label>
-                        <label class="field field-wide"><span class="field-label">Kartenlink <span class="field-hint">https-Adresse oder Koordinaten, z. B. 47.3769, 8.5417</span></span><input type="text" inputmode="url" data-location-field="map_url" maxlength="300" value="<?= h($location['map_url'] ?? '') ?>"></label>
+                        <label class="field field-wide"><span class="field-label">Koordinaten <span class="field-hint">z. B. 47.3769, 8.5417 (statt Koordinaten ist auch eine https-Adresse möglich)</span></span><input type="text" inputmode="decimal" data-location-field="map_url" maxlength="300" value="<?= h($location['map_url'] ?? '') ?>"></label>
+                        <label class="field field-wide"><span class="field-label">Google-Maps-Link <span class="field-hint">optional, für «In Google Maps öffnen», z. B. wenn Google die Koordinaten falsch zuordnet</span></span><input type="url" inputmode="url" data-location-field="google_maps_url" maxlength="1000" placeholder="https://maps.app.goo.gl/…" value="<?= h($location['google_maps_url'] ?? '') ?>"></label>
                         <label class="field field-wide"><span class="field-label">Notiz</span><textarea data-location-field="note" rows="2" maxlength="2000" placeholder="Ergänzende Hinweise zu diesem Punkt"><?= h($location['note'] ?? '') ?></textarea></label>
                     </div>
                     <label class="checkbox-row">
@@ -53,7 +54,8 @@
                     <label class="field"><span class="field-label">Titel</span><input type="text" data-location-field="title" maxlength="300"></label>
                     <label class="field"><span class="field-label">Ort</span><input type="text" data-location-field="name" maxlength="300"></label>
                     <label class="field"><span class="field-label">Adresse</span><input type="text" data-location-field="address" maxlength="300"></label>
-                    <label class="field field-wide"><span class="field-label">Kartenlink <span class="field-hint">https-Adresse oder Koordinaten, z. B. 47.3769, 8.5417</span></span><input type="text" inputmode="url" data-location-field="map_url" maxlength="300"></label>
+                    <label class="field field-wide"><span class="field-label">Koordinaten <span class="field-hint">z. B. 47.3769, 8.5417 (statt Koordinaten ist auch eine https-Adresse möglich)</span></span><input type="text" inputmode="decimal" data-location-field="map_url" maxlength="300"></label>
+                    <label class="field field-wide"><span class="field-label">Google-Maps-Link <span class="field-hint">optional, für «In Google Maps öffnen», z. B. wenn Google die Koordinaten falsch zuordnet</span></span><input type="url" inputmode="url" data-location-field="google_maps_url" maxlength="1000" placeholder="https://maps.app.goo.gl/…"></label>
                     <label class="field field-wide"><span class="field-label">Notiz</span><textarea data-location-field="note" rows="2" maxlength="2000" placeholder="Ergänzende Hinweise zu diesem Punkt"></textarea></label>
                 </div>
                 <label class="checkbox-row">
@@ -85,7 +87,7 @@
                         <h2><?= h($location['title'] ?? '') ?></h2>
                         <?php if (!empty($location['name']) || !empty($location['address'])): ?><p><?= h($location['name'] ?? '') ?><?= !empty($location['name']) && !empty($location['address']) ? '<br>' : '' ?><?= h($location['address'] ?? '') ?></p><?php endif; ?>
                         <?php if (!empty($location['note'])): ?><p class="timeline-note"><?= nl2br(h($location['note'])) ?></p><?php endif; ?>
-                        <?= map_link((string) ($location['map_url'] ?? ''), (string) ($location['title'] ?? '')) ?>
+                        <?= map_link((string) ($location['map_url'] ?? ''), (string) ($location['title'] ?? ''), (string) ($location['google_maps_url'] ?? '')) ?>
                     </div>
                 </article>
             <?php endforeach; ?>

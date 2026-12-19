@@ -27,7 +27,7 @@ HTTP request via `Database::migrate()` — there is no separate migration step.
 - Login persistence: `Auth::rememberLogin()` / `bootRememberedLogin()` (cookie `hochzeit_remember`, table `auth_tokens`); CSRF tokens derive from that cookie when present (`app/Csrf.php`), so forms survive a lost PHP session.
 - PWA: `web/sw.js` (versioned via `asset_version()` and `/sw.js?v=`), offline page `/offline`, manifest extras in `src/manifest-extra.json` (merged by `src/scripts/favicon.mjs`).
 - Notifications live in `app/Notifications.php` (e-mail through `app/Mailer.php`, push through `app/WebPush.php`, no Composer). Scheduled events come from `content_settings` dates; `bin/notify.php` runs via cron every 10 minutes. Keep notification texts free of personal data beyond the household name; e-mails never contain allergens or notes.
-- Extra checks: `tests/webpush-check.php`, `tests/notifications-check.php`, `tests/security-check.php`, `tests/music-check.php` (run with `ddev exec php ...`).
+- Extra checks: `tests/webpush-check.php`, `tests/notifications-check.php`, `tests/security-check.php`, `tests/music-check.php`, `tests/location-check.php` (run with `ddev exec php ...`).
 
 ## Privacy constraints (important, enforced by tests)
 

@@ -280,9 +280,9 @@
   /**
    * Setzt die Links der Fusszeile. Karten-App-Link: Apple Maps auf dem Mac, geo: auf Android, OpenStreetMap auf
    * anderen Desktops; auf iPhone und iPad entfaellt er (dort bleibt nur Google Maps).
-   * Google Maps: ein Link aus den Koordinaten.
+   * Google Maps: der hinterlegte Link des Programmpunkts, sonst einer aus den Koordinaten.
    */
-  function updateMapLinks(lat, lon, title) {
+  function updateMapLinks(lat, lon, title, googleUrl) {
     const coordinates = `${lat},${lon}`;
     const appLink = mapDialog.querySelector('[data-map-app]');
     const isIos = /iPhone|iPad|iPod/.test(navigator.userAgent)
@@ -306,16 +306,16 @@
       appLink.rel = 'noopener noreferrer';
     }
     appLink.hidden = !appLink.hasAttribute('href');
-    mapDialog.querySelector('[data-map-google]').href = `https://www.google.com/maps/search/?api=1&query=${coordinates}`;
+    mapDialog.querySelector('[data-map-google]').href = googleUrl || `https://www.google.com/maps/search/?api=1&query=${coordinates}`;
   }
 
-  async function openMap(lat, lon, title) {
+  async function openMap(lat, lon, title, googleUrl) {
     if (typeof HTMLDialogElement === 'undefined') return false;
     if (!mapDialog) mapDialog = buildMapDialog();
     const canvas = mapDialog.querySelector('.map-canvas');
     const error = mapDialog.querySelector('.map-error');
     mapDialog.querySelector('#map-dialog-title').textContent = title || 'Karte';
-    updateMapLinks(lat, lon, title);
+    updateMapLinks(lat, lon, title, googleUrl);
     error.hidden = true;
     canvas.hidden = false;
     if (!mapDialog.open) mapDialog.showModal();
@@ -358,7 +358,7 @@
         const lon = Number.parseFloat(link.dataset.mapLon);
         if (!Number.isFinite(lat) || !Number.isFinite(lon) || typeof HTMLDialogElement === 'undefined') return;
         event.preventDefault();
-        openMap(lat, lon, link.dataset.mapTitle || '');
+        openMap(lat, lon, link.dataset.mapTitle || '', link.dataset.mapGoogle || '');
       });
     });
   }

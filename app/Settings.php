@@ -76,7 +76,7 @@ final class Settings
     /** @return array<int, string> */
     public static function locationFields(): array
     {
-        return ['time', 'title', 'name', 'address', 'map_url', 'note'];
+        return ['time', 'title', 'name', 'address', 'map_url', 'google_maps_url', 'note'];
     }
 
     /**
@@ -208,7 +208,7 @@ final class Settings
     /**
      * Validiert und normalisiert einen einzelnen Programmpunkt fürs Autosave.
      *
-     * @return array{time:string, title:string, name:string, address:string, map_url:string, note:string, public:bool}|null
+     * @return array{time:string, title:string, name:string, address:string, map_url:string, google_maps_url:string, note:string, public:bool}|null
      */
     public static function normalizeLocation(mixed $row, string &$error): ?array
     {
@@ -220,7 +220,11 @@ final class Settings
         $entry = [];
         foreach (self::locationFields() as $field) {
             $entry[$field] = trim((string) ($row[$field] ?? ''));
-            $max = $field === 'note' ? 2000 : 300;
+            $max = match ($field) {
+                'note' => 2000,
+                'google_maps_url' => 1000,
+                default => 300,
+            };
             if (text_length($entry[$field]) > $max) {
                 $error = sprintf('Ein Wert ist zu lang (maximal %d Zeichen).', $max);
                 return null;
@@ -234,6 +238,10 @@ final class Settings
                 $error = 'Der Kartenlink ist ungültig. Erlaubt sind nur https-Adressen oder Koordinaten wie "47.3769, 8.5417".';
                 return null;
             }
+        }
+        if ($entry['google_maps_url'] !== '' && self::normalizeGoogleMapsUrl($entry['google_maps_url']) === null) {
+            $error = 'Der Google-Maps-Link ist ungültig. Erlaubt sind nur https-Links von Google Maps (google.com/maps, maps.app.goo.gl).';
+            return null;
         }
         $entry['public'] = ($row['public'] ?? '') === '1';
 
@@ -265,6 +273,35 @@ final class Settings
         }
 
         return json_encode($photos, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?: '{}';
+    }
+
+    /**
+     * Returns the trimmed link when it is empty or an https link to Google Maps, otherwise null.
+     * Accepted: google.<tld>/maps…, maps.google.<tld>, maps.app.goo.gl and goo.gl/maps…
+     */
+    public static function normalizeGoogleMapsUrl(string $value): ?string
+    {
+        $value = trim($value);
+        if ($value === '') {
+            return '';
+        }
+        if (strlen($value) > 1000 || preg_match('/\s/', $value) === 1) {
+            return null;
+        }
+        $parts = parse_url($value);
+        if ($parts === false || strtolower((string) ($parts['scheme'] ?? '')) !== 'https'
+            || isset($parts['user']) || isset($parts['pass']) || isset($parts['port'])) {
+            return null;
+        }
+        $host = strtolower((string) ($parts['host'] ?? ''));
+        $path = (string) ($parts['path'] ?? '');
+        $google = '(?:google\.[a-z]{2,3}(?:\.[a-z]{2})?)';
+        $allowed = preg_match('/^maps\.' . $google . '$/', $host) === 1
+            || (preg_match('/^(?:www\.)?' . $google . '$/', $host) === 1 && ($path === '/maps' || str_starts_with($path, '/maps/')))
+            || $host === 'maps.app.goo.gl'
+            || ($host === 'goo.gl' && str_starts_with($path, '/maps'));
+
+        return $allowed ? $value : null;
     }
 
     private static function isSafeUrl(string $value): bool
