@@ -131,7 +131,7 @@ const swSource = fs.readFileSync(path.join(root, 'web/sw.js'), 'utf8');
 assert(layoutTemplate.includes('/assets/styles.css?v=<?= h(asset_version()) ?>">'), 'Die CSS-URL muss die Asset-Version genau einmal enthalten');
 const securitySource = fs.readFileSync(path.join(root, 'app/Security.php'), 'utf8');
 assert(securitySource.includes("img-src 'self' data: https://tile.openstreetmap.org;"), 'Die CSP muss OpenStreetMap-Kacheln (und nur diese externe Bildquelle) erlauben');
-assert(!/geo:|maps\.apple\.com|google\.com\/maps/.test(appScript + fs.readFileSync(path.join(root, 'app/helpers.php'), 'utf8')), 'Kartenlinks dürfen nicht auf externe Karten-Apps zeigen');
+assert(appScript.includes('In Karten-App öffnen') && appScript.includes('In Google Maps öffnen') && appScript.includes('In OpenStreetMap öffnen') && !/maps\.google|google\.com\/maps/.test(fs.readFileSync(path.join(root, 'app/helpers.php'), 'utf8')), 'Der Kartendialog braucht beide Fusszeilen-Links, und map_link() darf nicht direkt auf externe Karten zeigen');
 assert(/credentials: 'omit'/.test(swSource) && !/'\/offline',\s*\]/.test(swSource), 'Die Offline-Seite muss ohne Cookies zwischengespeichert werden');
 const manifestIcons = JSON.parse(fs.readFileSync(path.join(root, 'web/site.webmanifest'), 'utf8')).icons || [];
 assert(manifestIcons.some((icon) => String(icon.purpose || 'any').split(' ').includes('any'))

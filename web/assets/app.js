@@ -266,12 +266,47 @@
     dialog.innerHTML = '<div class="map-dialog-head"><h2 id="map-dialog-title"></h2>'
       + '<button type="button" class="map-dialog-close" data-dialog-close aria-label="Karte schliessen">&times;</button></div>'
       + '<div class="map-canvas" role="region" aria-label="Karte"></div>'
-      + '<p class="map-error" hidden>Die Karte konnte nicht geladen werden. Bitte versucht es später noch einmal.</p>';
+      + '<p class="map-error" hidden>Die Karte konnte nicht geladen werden. Bitte versucht es später noch einmal.</p>'
+      + '<div class="map-dialog-foot">'
+      + '<a class="button button-secondary" data-map-app>In Karten-App öffnen</a>'
+      + '<a class="button button-secondary" data-map-google target="_blank" rel="noopener noreferrer">In Google Maps öffnen</a></div>';
     dialog.addEventListener('click', (event) => {
       if (event.target === dialog || event.target.closest('[data-dialog-close]')) dialog.close();
     });
     document.body.append(dialog);
     return dialog;
+  }
+
+  /**
+   * Setzt die Links der Fusszeile. Karten-App-Link: Apple Maps auf dem Mac, geo: auf Android, OpenStreetMap auf
+   * anderen Desktops; auf iPhone und iPad entfaellt er (dort bleibt nur Google Maps).
+   * Google Maps: ein Link aus den Koordinaten.
+   */
+  function updateMapLinks(lat, lon, title) {
+    const coordinates = `${lat},${lon}`;
+    const appLink = mapDialog.querySelector('[data-map-app]');
+    const isIos = /iPhone|iPad|iPod/.test(navigator.userAgent)
+      || (/^Mac/.test(navigator.platform || '') && navigator.maxTouchPoints > 1);
+    const isMac = !isIos && /^Mac/.test(navigator.platform || '');
+    const isAndroid = /Android/i.test(navigator.userAgent);
+    appLink.textContent = 'In Karten-App öffnen';
+    appLink.removeAttribute('href');
+    appLink.removeAttribute('target');
+    appLink.removeAttribute('rel');
+    if (isIos) {
+      // Nur der Google-Maps-Link.
+    } else if (isMac) {
+      appLink.href = `https://maps.apple.com/?ll=${coordinates}&q=${encodeURIComponent(title || coordinates)}`;
+    } else if (isAndroid) {
+      appLink.href = `geo:${coordinates}?q=${coordinates}`;
+    } else {
+      appLink.textContent = 'In OpenStreetMap öffnen';
+      appLink.href = `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=17/${lat}/${lon}`;
+      appLink.target = '_blank';
+      appLink.rel = 'noopener noreferrer';
+    }
+    appLink.hidden = !appLink.hasAttribute('href');
+    mapDialog.querySelector('[data-map-google]').href = `https://www.google.com/maps/search/?api=1&query=${coordinates}`;
   }
 
   async function openMap(lat, lon, title) {
@@ -280,6 +315,7 @@
     const canvas = mapDialog.querySelector('.map-canvas');
     const error = mapDialog.querySelector('.map-error');
     mapDialog.querySelector('#map-dialog-title').textContent = title || 'Karte';
+    updateMapLinks(lat, lon, title);
     error.hidden = true;
     canvas.hidden = false;
     if (!mapDialog.open) mapDialog.showModal();

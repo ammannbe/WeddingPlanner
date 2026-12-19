@@ -740,6 +740,10 @@ th { background: var(--paper-deep); font-size: .7rem; letter-spacing: .08em; tex
 .map-dialog-close:hover, .map-dialog-close:focus-visible { background: rgba(94, 70, 54, .1); }
 .map-canvas { width: 100%; height: min(65vh, 480px); background: var(--paper-deep, #eee6db); }
 .map-error { margin: 0; padding: 1.2rem; color: var(--ink-soft); }
+.map-dialog-foot { display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; padding: .8rem 1.2rem 1rem; }
+.map-dialog-foot .button { min-height: 40px; padding: .5rem 1.1rem; font-size: .92rem; }
+.map-dialog-foot [hidden] { display: none; }
+@media (max-width: 480px) { .map-dialog-foot .button { flex: 1 1 100%; } }
 .map-pin span { display: block; width: 30px; height: 30px; border: 3px solid var(--white); border-radius: 50% 50% 50% 0; background: var(--gold); transform: rotate(-45deg); }
 .map-pin span::after { content: ""; position: absolute; top: 50%; left: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: var(--white); }
 .map-pin span { position: relative; }
