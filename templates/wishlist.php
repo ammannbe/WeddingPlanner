@@ -1,10 +1,8 @@
 <?php $hasChoice = $chosen !== []; ?>
 <section class="page-heading reveal-up">
     <h1>Wunschliste</h1>
-    <?php if ($hasChoice): ?>
-        <p><?= h(you('Herzlichen Dank für euren Beitrag! Wir freuen uns sehr darüber.', 'Herzlichen Dank für deinen Beitrag! Wir freuen uns sehr darüber.')) ?></p>
-    <?php else: ?>
-        <p><?= h(you('Das grösste Geschenk ist, diesen Tag mit euch zu feiern. Wenn ihr uns darüber hinaus eine Freude machen möchtet, wählt gerne einen unserer Wünsche aus und beteiligt euch daran. Jeder Haushalt kann einen Wunsch wählen; ihr bestimmt den Betrag selbst.', 'Das grösste Geschenk ist, diesen Tag mit dir zu feiern. Wenn du uns darüber hinaus eine Freude machen möchtest, wähle gerne einen unserer Wünsche aus und beteilige dich daran. Jeder Haushalt kann einen Wunsch wählen; du bestimmst den Betrag selbst.')) ?></p>
+    <?php if (!$hasChoice): ?>
+        <p><?= h(you('Das grösste Geschenk ist, diesen Tag mit euch zu feiern. Wenn ihr uns darüber hinaus eine Freude machen möchtet, könnt ihr einen Wunsch auswählen und euch mit einem finanziellen Zustupf daran beteiligen. Jeder Haushalt kann einen Wunsch wählen; ihr bestimmt den Betrag selbst.', 'Das grösste Geschenk ist, diesen Tag mit dir zu feiern. Wenn du uns darüber hinaus eine Freude machen möchtest, kannst du einen Wunsch auswählen und dich mit einem finanziellen Zustupf daran beteiligen. Jeder Haushalt kann einen Wunsch wählen; du bestimmst den Betrag selbst.')) ?></p>
     <?php endif; ?>
 </section>
 
@@ -13,8 +11,7 @@
     <?php foreach ($chosen as $item): ?>
         <article class="wish-card">
             <div>
-                <h2>Danke!</h2>
-                <p><?= h(you('Euer Beitrag zu «' . $item['title'] . '» ist notiert.', 'Dein Beitrag zu «' . $item['title'] . '» ist notiert.')) ?></p>
+                <h2>Auswahl «<?= h($item['title']) ?>» ist notiert</h2>
                 <p class="reservation-capacity"><?= h(you('Habt ihr euch anders entschieden? Ihr könnt die Auswahl rückgängig machen und einen anderen Wunsch wählen.', 'Hast du dich anders entschieden? Du kannst die Auswahl rückgängig machen und einen anderen Wunsch wählen.')) ?></p>
             </div>
             <form class="wish-action" action="/wunschliste/freigeben" method="post">
@@ -60,7 +57,7 @@
 <?php if ($bank['iban'] !== '' || $bank['account_holders'] !== '' || $bank['address'] !== ''): ?><section class="bank-card watercolor-card reveal-up">
     <div>
         <h2>Beitrag per Banküberweisung</h2>
-        <p><?= h(you('Euren Beitrag überweist ihr bequem auf unser Konto. Nennt in der Mitteilung gerne den Wunsch, zu dem ihr beitragt.', 'Deinen Beitrag überweist du bequem auf unser Konto. Nenne in der Mitteilung gerne den Wunsch, zu dem du beiträgst.')) ?></p>
+        <p><?= h(you('Wir freuen uns über euren finanziellen Zustupf per Überweisung oder bar.', 'Wir freuen uns über deinen finanziellen Zustupf per Überweisung oder bar.')) ?></p>
         <dl class="bank-details">
             <div><dt>IBAN</dt><dd><button type="button" class="copy-value" data-copy="<?= h($bank['iban']) ?>"><?= h($bank['iban']) ?><span>Kopieren</span></button></dd></div>
             <div><dt>Kontoinhaber</dt><dd><?= h($bank['account_holders']) ?></dd></div>

@@ -342,7 +342,6 @@ try {
             $insert->execute(['item_id' => $itemId, 'group_id' => (int) $group['id']]);
             $pdo->commit();
             Notifications::onWishContribution((string) $item['title'], $group);
-            flash('success', you('Herzlichen Dank! Euer Beitrag ist notiert.', 'Herzlichen Dank! Dein Beitrag ist notiert.'));
         } catch (PDOException $exception) {
             if ($pdo->inTransaction()) {
                 $pdo->rollBack();
