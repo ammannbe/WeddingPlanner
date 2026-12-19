@@ -25,7 +25,7 @@ $showCouple = in_array('couple', $contactSections, true);
         <?php if ($showCouple): ?>
             <article class="contact-card">
                 <h3>… zur An- oder Abmeldung</h3>
-                <p><?= h(you('wendet euch gerne direkt bei uns per E-Mail oder telefonisch.', 'wende dich gerne direkt bei uns per E-Mail oder telefonisch.')) ?></p>
+                <p><?= h(you('wendet euch gerne direkt an uns per E-Mail oder Telefon.', 'wende dich gerne direkt an uns per E-Mail oder Telefon.')) ?></p>
                 <?php if ($coupleEmail !== ''): ?>
                     <ul class="contact-links"><li><a href="mailto:<?= h($coupleEmail) ?>"><?= h($coupleEmail) ?></a></li></ul>
                 <?php endif; ?>
