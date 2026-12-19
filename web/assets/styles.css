@@ -340,6 +340,7 @@ input:focus, textarea:focus { border-color: var(--gold); box-shadow: 0 0 0 3px r
 .wish-card h2 { margin-top: 0; }
 .reservation-label { color: var(--success); font-weight: 750; }
 .reservation-capacity { color: var(--ink-soft); font-size: .82rem; }
+.wish-thanks-note { margin: 0 0 .9rem; color: var(--ink); font-size: 1.1rem; line-height: 1.6; }
 .bank-card { display: grid; grid-template-columns: 1.5fr .7fr; gap: 2rem; align-items: center; }
 .bank-details > div { display: grid; grid-template-columns: 130px 1fr; gap: 1rem; padding: .65rem 0; border-bottom: 1px solid rgba(94, 70, 54, .1); }
 .bank-details dt { color: var(--ink-soft); font-size: .72rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }

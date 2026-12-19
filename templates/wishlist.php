@@ -12,6 +12,7 @@
         <article class="wish-card">
             <div>
                 <h2>Auswahl «<?= h($item['title']) ?>» ist notiert</h2>
+                <p class="wish-thanks-note"><?= h(you('Wir freuen uns über euren finanziellen Zustupf per Überweisung oder bar.', 'Wir freuen uns über deinen finanziellen Zustupf per Überweisung oder bar.')) ?></p>
                 <p class="reservation-capacity"><?= h(you('Habt ihr euch anders entschieden? Ihr könnt die Auswahl rückgängig machen und einen anderen Wunsch wählen.', 'Hast du dich anders entschieden? Du kannst die Auswahl rückgängig machen und einen anderen Wunsch wählen.')) ?></p>
             </div>
             <form class="wish-action" action="/wunschliste/freigeben" method="post">
@@ -57,7 +58,7 @@
 <?php if ($bank['iban'] !== '' || $bank['account_holders'] !== '' || $bank['address'] !== ''): ?><section class="bank-card watercolor-card reveal-up">
     <div>
         <h2>Beitrag per Banküberweisung</h2>
-        <p><?= h(you('Wir freuen uns über euren finanziellen Zustupf per Überweisung oder bar.', 'Wir freuen uns über deinen finanziellen Zustupf per Überweisung oder bar.')) ?></p>
+        <?php if (!$hasChoice): ?><p><?= h(you('Wir freuen uns über euren finanziellen Zustupf per Überweisung oder bar.', 'Wir freuen uns über deinen finanziellen Zustupf per Überweisung oder bar.')) ?></p><?php endif; ?>
         <dl class="bank-details">
             <div><dt>IBAN</dt><dd><button type="button" class="copy-value" data-copy="<?= h($bank['iban']) ?>"><?= h($bank['iban']) ?><span>Kopieren</span></button></dd></div>
             <div><dt>Kontoinhaber</dt><dd><?= h($bank['account_holders']) ?></dd></div>
