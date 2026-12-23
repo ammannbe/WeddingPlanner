@@ -6,10 +6,17 @@ declare(strict_types=1);
  * Tolerant comparison of household names for the guest login.
  *
  * The household name is the only guest credential, so the tolerance is deliberately small:
- * accents and case are ignored, a few spelling variants are folded together (c/k/z, ph/f,
- * y/i, double letters, ...), and on top of that a short Damerau-Levenshtein distance per token
- * is allowed. Token count and order must match. Pure PHP (no ext-intl), so the behaviour is the
- * same on every host.
+ * - Case, spaces, accents and ligatures are ignored (é = e, ß = ss, æ = ae), also decomposed
+ *   accents and invisible characters from copy and paste (zero-width space, soft hyphen, NBSP).
+ * - "und", "and", "&" and "+" are the same connector; a lone "u" is not (usually an initial).
+ * - Spelling keys fold common variants to the same word: ä/ae/a, ö/oe/o, ü/ue/u (repeated until
+ *   stable), ph/f, th/t, y/i, x/ks, ai/ei, ie/i, c/k/z, tz/z, an inner j/i and double letters.
+ *   These variants (Meier/Meyer/Maier, Stefan/Stephan, Katja/Katia) need no edit at all.
+ * - On top of that, at most one edit (insert, delete, substitute or swap of neighbours) over the
+ *   whole name, only in a word whose key has at least six letters, never on the first letter and
+ *   never on the last letter, except swapping the last two letters.
+ * - Token count and order must match, and the result must point to exactly one household.
+ * Pure PHP (no ext-intl), so the behaviour is the same on every host.
  */
 final class NameMatcher
 {
@@ -33,47 +40,81 @@ final class NameMatcher
         '＋' => '&', '＆' => '&', '+' => '&',
     ];
 
-    /** Maximum total edit distance over all tokens. */
-    private const MAX_TOTAL_DISTANCE = 2;
+    /** Maximum number of edits over the whole name (all words together). */
+    private const MAX_TOTAL_EDITS = 1;
+
+    /** Words with a shorter spelling key must match exactly; longer ones may contain one edit. */
+    private const MIN_EDIT_LENGTH = 6;
+
+    /** Longer inputs are never compared tolerantly (the login form allows 190 characters). */
+    private const MAX_INPUT_LENGTH = 200;
+
+    /** Words that join two names; "u" is deliberately missing, it is usually an initial ("Hans U."). */
+    private const CONJUNCTIONS = ['&', 'und', 'and'];
 
     /**
      * Case-, whitespace- and accent-insensitive ASCII form ("Irène  Müller" -> "irene muller").
+     * Combining marks (decomposed accents) and invisible format characters (zero-width space,
+     * soft hyphen, BOM, ...) are dropped and every Unicode space counts as a normal space.
      * Characters outside the transliteration table (other scripts) are kept as they are.
      */
     public static function fold(string $value): string
     {
-        $value = strtr(Security::normalizeLogin($value), self::ASCII_MAP);
+        $value = Security::normalizeLogin($value);
+        $value = preg_replace('/[\p{Mn}\p{Cf}]+/u', '', $value) ?? $value;
+        $value = preg_replace('/[\s\p{Z}]+/u', ' ', $value) ?? $value;
+        $value = strtr($value, self::ASCII_MAP);
         $value = str_replace('&', ' & ', $value);
-        $value = preg_replace('/\s+/u', ' ', $value) ?? $value;
+        $value = preg_replace('/\s+/', ' ', $value) ?? $value;
         return trim($value);
     }
 
     /**
      * Comparison tokens: folded words with "und"/"and" unified to "&" and each word reduced to a
-     * spelling key. Returns null when the name contains characters this matcher cannot fold
-     * (then only the exact login applies).
+     * spelling key. Returns null when the name is too long or contains characters this matcher
+     * cannot fold (then only the exact login applies).
      *
      * @return list<string>|null
      */
     public static function tokens(string $value): ?array
     {
+        if (preg_match('//u', $value) !== 1 || mb_strlen($value, 'UTF-8') > self::MAX_INPUT_LENGTH) {
+            return null;
+        }
         $folded = self::fold($value);
         if ($folded === '' || preg_match('/[^a-z0-9& ]/', $folded) === 1) {
             return null;
         }
         $tokens = [];
         foreach (explode(' ', $folded) as $word) {
-            $tokens[] = in_array($word, ['&', 'und', 'and', 'u'], true) ? '&' : self::key($word);
+            $tokens[] = in_array($word, self::CONJUNCTIONS, true) ? '&' : self::key($word);
         }
         return $tokens;
     }
 
-    /** Spelling key of one ASCII word, so common variants (Meyer/Meier, Stephan/Stefan) coincide. */
+    /**
+     * Spelling key of one ASCII word, so common variants (Meyer/Meier, Stephan/Stefan, Müller/Mueller)
+     * coincide. The reductions are repeated until nothing changes, so the key is idempotent
+     * (key(key(x)) === key(x)) and "Mueeller" ends up like "Mueller" and "Müller".
+     */
     public static function key(string $word): string
+    {
+        // Every pass shortens the word or replaces y, x, c, j or "ai" for good, so this ends quickly.
+        for ($pass = 0; $pass < 64; $pass++) {
+            $next = self::keyPass($word);
+            if ($next === $word) {
+                break;
+            }
+            $word = $next;
+        }
+        return $word;
+    }
+
+    private static function keyPass(string $word): string
     {
         // Umlauts typed as ae/oe/ue are the same letter as ä/ö/ü folded to a/o/u.
         $word = str_replace(['ae', 'oe', 'ue'], ['a', 'o', 'u'], $word);
-        $word = str_replace(['ph', 'th', 'y'], ['f', 't', 'i'], $word);
+        $word = str_replace(['ph', 'th', 'y', 'x'], ['f', 't', 'i', 'ks'], $word);
         $word = str_replace(['ai', 'ie'], ['ei', 'i'], $word);
         $word = str_replace('cz', 'z', $word);
         $word = preg_replace('/c(?=[ei])/', 'z', $word) ?? $word;
@@ -83,47 +124,58 @@ final class NameMatcher
         return preg_replace('/(.)\1+/', '$1', $word) ?? $word;
     }
 
-    /** Allowed edit distance for a token pair, based on the shorter key. */
-    private static function tokenAllowance(string $a, string $b): int
+    /**
+     * Whether two spelling keys differ by one allowed typo: both keys have at least
+     * MIN_EDIT_LENGTH letters, the first letter is the same, and the edit does not touch the last
+     * letter (Daniel/Daniela, Andrea/Andreas, Maria/Marie stay different), except that the last two
+     * letters may be swapped (a typing slip like "...ei" for "...ie").
+     */
+    private static function oneTypoApart(string $a, string $b): bool
     {
-        $length = min(strlen($a), strlen($b));
-        if ($length <= 3) {
-            return 0;
+        $lengthA = strlen($a);
+        $lengthB = strlen($b);
+        if ($a === '&' || $b === '&' || min($lengthA, $lengthB) < self::MIN_EDIT_LENGTH || $a[0] !== $b[0]) {
+            return false;
         }
-        return $length <= 8 ? 1 : 2;
+        if ($a[$lengthA - 1] !== $b[$lengthB - 1]) {
+            return $lengthA === $lengthB
+                && substr($a, 0, -2) === substr($b, 0, -2)
+                && $a[$lengthA - 1] === $b[$lengthB - 2]
+                && $a[$lengthA - 2] === $b[$lengthB - 1];
+        }
+        return self::distance($a, $b, 1) <= 1;
     }
 
     /**
-     * Whether two names are close enough to count as the same household (same token count and
-     * order, per-token limit, a total limit of two edits, and a changed token must keep its first letter).
+     * Whether two token lists count as the same household: same token count and order, every
+     * word equal after folding, except for at most one word with one allowed typo.
+     *
+     * @param list<string> $a
+     * @param list<string> $b
      */
-    public static function isClose(string $input, string $candidate): bool
+    private static function tokensClose(array $a, array $b): bool
     {
-        $a = self::tokens($input);
-        $b = self::tokens($candidate);
-        if ($a === null || $b === null || count($a) !== count($b)) {
+        if (count($a) !== count($b)) {
             return false;
         }
-
-        $total = 0;
+        $edits = 0;
         foreach ($a as $index => $token) {
-            $other = $b[$index];
-            if ($token === $other) {
+            if ($token === $b[$index]) {
                 continue;
             }
-            if ($token === '&' || $other === '&' || $token === '' || $other === '' || $token[0] !== $other[0]) {
-                return false;
-            }
-            $distance = self::distance($token, $other);
-            if ($distance > self::tokenAllowance($token, $other)) {
-                return false;
-            }
-            $total += $distance;
-            if ($total > self::MAX_TOTAL_DISTANCE) {
+            if (++$edits > self::MAX_TOTAL_EDITS || !self::oneTypoApart($token, $b[$index])) {
                 return false;
             }
         }
         return true;
+    }
+
+    /** Whether two names are close enough to count as the same household (see the class docblock). */
+    public static function isClose(string $input, string $candidate): bool
+    {
+        $a = self::tokens($input);
+        $b = self::tokens($candidate);
+        return $a !== null && $b !== null && self::tokensClose($a, $b);
     }
 
     /**
@@ -134,10 +186,15 @@ final class NameMatcher
      */
     public static function uniqueMatch(string $input, iterable $households): ?int
     {
+        $tokens = self::tokens($input);
+        if ($tokens === null) {
+            return null;
+        }
         $match = null;
         $count = 0;
         foreach ($households as $household) {
-            if (!self::isClose($input, (string) $household['normalized_login'])) {
+            $candidate = self::tokens((string) $household['normalized_login']);
+            if ($candidate === null || !self::tokensClose($tokens, $candidate)) {
                 continue;
             }
             $count++;
@@ -156,20 +213,34 @@ final class NameMatcher
      */
     public static function similarNames(string $name, iterable $households, ?int $exceptId = null): array
     {
+        $tokens = self::tokens($name);
+        if ($tokens === null) {
+            return [];
+        }
         $similar = [];
         foreach ($households as $household) {
-            if ((int) $household['id'] !== $exceptId && self::isClose($name, (string) $household['normalized_login'])) {
+            if ((int) $household['id'] === $exceptId) {
+                continue;
+            }
+            $candidate = self::tokens((string) $household['normalized_login']);
+            if ($candidate !== null && self::tokensClose($tokens, $candidate)) {
                 $similar[] = (string) $household['display_name'];
             }
         }
         return $similar;
     }
 
-    /** Optimal string alignment distance (Damerau-Levenshtein with adjacent transpositions) on ASCII. */
-    public static function distance(string $a, string $b): int
+    /**
+     * Optimal string alignment distance (Damerau-Levenshtein with adjacent transpositions) on ASCII.
+     * With $max, any result above $max may be returned as $max + 1 (cheap early exit on length).
+     */
+    public static function distance(string $a, string $b, ?int $max = null): int
     {
         $lengthA = strlen($a);
         $lengthB = strlen($b);
+        if ($max !== null && abs($lengthA - $lengthB) > $max) {
+            return $max + 1;
+        }
         if ($lengthA === 0 || $lengthB === 0) {
             return max($lengthA, $lengthB);
         }

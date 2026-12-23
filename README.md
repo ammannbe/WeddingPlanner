@@ -7,7 +7,7 @@ A small, self-hosted wedding website in plain PHP: guest login, RSVP, wishlist, 
 ## Features
 
 **For guests** (log in with the household name printed on the invitation, no password)
-- Login tolerates accents and small typos in the household name, as long as only one household fits (rate-limited)
+- Login tolerates accents, spelling variants and one small typo in a long word of the household name, as long as only one household fits (rate-limited; rules in `app/NameMatcher.php`)
 - RSVP per person: attendance, menu choice, allergens, notes
 - Wishlist: each household picks one wish, optionally limited per wish; the choice can be undone
 - Guestbook wall, programme and info pages, wedding menu, photo links
