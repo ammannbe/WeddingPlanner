@@ -51,7 +51,9 @@ final class Auth
                 Security::recordFailure('guest');
                 return false;
             }
-            // A near miss keeps its attempt counted, so guessing around a name stays limited.
+            // A near miss keeps its attempt counted (and can trigger the block), so guessing
+            // around a name stays limited.
+            Security::keepAttempt('guest');
         } else {
             Security::releaseAttempt('guest');
         }

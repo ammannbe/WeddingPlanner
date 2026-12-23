@@ -96,6 +96,15 @@ final class Security
     /** Marks a reserved attempt as failed; reaching the limit blocks the client for 30 minutes. */
     public static function recordFailure(string $scope, int $maxAttempts = self::MAX_ATTEMPTS): void
     {
+        self::keepAttempt($scope, $maxAttempts);
+    }
+
+    /**
+     * Keeps a reserved attempt counted (no second increment) and, like a failure, blocks the client
+     * for 30 minutes once the limit is reached. Used for logins that succeed only by approximation.
+     */
+    public static function keepAttempt(string $scope, int $maxAttempts = self::MAX_ATTEMPTS): void
+    {
         Database::connection()->prepare(
             'UPDATE login_attempts
              SET blocked_until = IF(attempt_count >= :max_attempts,

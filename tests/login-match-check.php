@@ -193,11 +193,24 @@ try {
     $results['unknown_rejected'] = $login('Familie Unbekannt ' . $suffix) === null ? 1 : 0;
     $results['failures_counted'] = $attempts() === 5 ? 1 : 0;
 
-    // Near misses use up the same eight attempts; afterwards even the exact name is refused.
+    $blocked = static function () use ($pdo): bool {
+        $statement = $pdo->prepare('SELECT blocked_until > UTC_TIMESTAMP() FROM login_attempts WHERE scope = :scope AND identifier_hash = :identifier_hash');
+        $statement->execute(['scope' => 'guest', 'identifier_hash' => Security::clientIdentifier('guest')]);
+        return (int) $statement->fetchColumn() === 1;
+    };
+
+    // Near misses use up the same eight attempts; the one that reaches the limit still logs in, but
+    // it is counted once and sets the 30-minute block, so afterwards even the exact name is refused.
+    $nearMisses = [];
     for ($i = 0; $i < 3; $i++) {
-        $login('lukas brunner & renate hofstettre ' . $suffix);
+        $nearMisses[] = $login('lukas brunner & renate hofstettre ' . $suffix) === $ids['single'];
+        if ($i === 1) {
+            $results['not_blocked_before_limit'] = $attempts() === 7 && !$blocked() ? 1 : 0;
+        }
     }
-    $results['limit_reached'] = $attempts() === 8 && $login('Lukas Brunner & Renate Hofstetter ' . $suffix) === null ? 1 : 0;
+    $results['near_misses_logged_in'] = $nearMisses === [true, true, true] ? 1 : 0;
+    $results['fuzzy_success_blocks_at_limit'] = $attempts() === 8 && $blocked() ? 1 : 0;
+    $results['limit_reached'] = $login('Lukas Brunner & Renate Hofstetter ' . $suffix) === null && $attempts() === 9 ? 1 : 0;
 
     $_SESSION = [];
     $pdo->rollBack();
