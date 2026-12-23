@@ -7,6 +7,7 @@ define('APP_ROOT', dirname(__DIR__));
 require APP_ROOT . '/app/Env.php';
 require APP_ROOT . '/app/Database.php';
 require APP_ROOT . '/app/Security.php';
+require APP_ROOT . '/app/NameMatcher.php';
 require APP_ROOT . '/app/Csrf.php';
 require APP_ROOT . '/app/Auth.php';
 require APP_ROOT . '/app/Settings.php';

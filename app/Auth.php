@@ -42,11 +42,20 @@ final class Auth
         $groupId = $statement->fetchColumn();
 
         if ($groupId === false) {
-            Security::recordFailure('guest');
-            return false;
+            // Tolerant fallback (accents, small typos), only when exactly one household is close.
+            $groupId = NameMatcher::uniqueMatch(
+                $name,
+                Database::connection()->query('SELECT id, normalized_login, active FROM guest_groups')->fetchAll()
+            );
+            if ($groupId === null) {
+                Security::recordFailure('guest');
+                return false;
+            }
+            // A near miss keeps its attempt counted, so guessing around a name stays limited.
+        } else {
+            Security::releaseAttempt('guest');
         }
 
-        Security::releaseAttempt('guest');
         session_regenerate_id(true);
         $_SESSION['guest_group_id'] = (int) $groupId;
         // Eine normale Gastanmeldung darf nie eine Rückkehr in den Brautpaar-Bereich erben.

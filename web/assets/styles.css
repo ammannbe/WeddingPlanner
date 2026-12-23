@@ -366,6 +366,7 @@ input:focus, textarea:focus { border-color: var(--gold); box-shadow: 0 0 0 3px r
 .flash { position: relative; z-index: 20; max-width: 850px; margin: 0 auto 1.2rem; padding: 1rem 1.2rem; border-radius: 14px; text-align: center; }
 .flash-error { color: #723a34; background: #f4dfdb; }
 .flash-success { color: #365640; background: #dcebdd; }
+.flash-warning { color: #6b5320; background: #f3e8c8; }
 .public-main .flash { position: fixed; z-index: 50; top: 1rem; left: 50%; width: min(560px, calc(100% - 1.4rem)); max-width: none; margin: 0; transform: translateX(-50%); box-shadow: 0 10px 30px rgba(77, 57, 42, .18); }
 .stats-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: .8rem; margin-bottom: 2rem; }
 .stats-grid article { padding: 1.2rem .8rem; border-radius: 18px; background: rgba(255, 253, 250, .82); text-align: center; box-shadow: 0 8px 24px rgba(77, 57, 42, .06); }

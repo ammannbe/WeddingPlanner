@@ -1511,6 +1511,7 @@ try {
             }
             $pdo->commit();
             flash('success', 'Der Haushalt wurde angelegt.');
+            flashSimilarHouseholds($displayName, $groupId);
             redirect('/brautpaar/gaeste/' . $groupId);
         } catch (PDOException $exception) {
             if ($pdo->inTransaction()) {
@@ -1608,6 +1609,7 @@ try {
             resequenceGuests($groupId);
             $pdo->commit();
             flash('success', 'Der Haushalt wurde aktualisiert.');
+            flashSimilarHouseholds($displayName, $groupId);
         } catch (PDOException $exception) {
             if ($pdo->inTransaction()) {
                 $pdo->rollBack();
@@ -2081,6 +2083,20 @@ function visibleLocations(bool $includeInternal): array
         $locations,
         static fn(array $location): bool => ($location['public'] ?? true) !== false
     ));
+}
+
+/**
+ * Warns the couple when a household name is so close to another one that the tolerant guest login
+ * can no longer pick either of them on a typo (the exact name keeps working).
+ */
+function flashSimilarHouseholds(string $displayName, int $groupId): void
+{
+    $households = Database::connection()->query('SELECT id, display_name, normalized_login FROM guest_groups')->fetchAll();
+    $similar = NameMatcher::similarNames($displayName, $households, $groupId);
+    if ($similar !== []) {
+        flash('warning', 'Hinweis: Die Bezeichnung ist sehr ähnlich wie «' . implode('», «', $similar)
+            . '». Beim Gast-Login werden Tippfehler für diese Haushalte deshalb nicht erkannt; der genaue Name funktioniert weiterhin.');
+    }
 }
 
 /**

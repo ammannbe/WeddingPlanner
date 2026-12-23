@@ -7,6 +7,7 @@ A small, self-hosted wedding website in plain PHP: guest login, RSVP, wishlist, 
 ## Features
 
 **For guests** (log in with the household name printed on the invitation, no password)
+- Login tolerates accents and small typos in the household name, as long as only one household fits (rate-limited)
 - RSVP per person: attendance, menu choice, allergens, notes
 - Wishlist: each household picks one wish, optionally limited per wish; the choice can be undone
 - Guestbook wall, programme and info pages, wedding menu, photo links
@@ -93,6 +94,7 @@ ddev exec php tests/integration-check.php
 ddev exec php tests/webpush-check.php
 ddev exec php tests/notifications-check.php
 ddev exec php tests/security-check.php
+ddev exec php tests/login-match-check.php
 ```
 
 GitHub Actions runs `npm test` on every push and pull request.
