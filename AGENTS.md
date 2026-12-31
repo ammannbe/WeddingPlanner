@@ -2,6 +2,12 @@
 
 Guidance for coding agents working in this repository.
 
+## Decisions
+
+- Decision log: `docs/decisions/` (index in its `README.md`). Read the index before changing behaviour that looks deliberate.
+- A new non-obvious decision gets a new file there; this file keeps only the one-line rule plus `(see docs/decisions/NNNN)`.
+- Never put guest, couple or event data into decision entries (see «Privacy constraints»).
+
 ## Project
 
 Private wedding website in plain PHP (no framework, no Composer dependencies).
