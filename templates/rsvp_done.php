@@ -7,4 +7,6 @@
     <a class="button button-secondary" href="/willkommen">Zur Übersicht</a>
 </section>
 
-<?php require APP_ROOT . '/templates/partials/accommodation_card.php'; ?>
+<div class="accommodation-aside">
+    <?php require APP_ROOT . '/templates/partials/accommodation_card.php'; ?>
+</div>
