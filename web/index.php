@@ -173,15 +173,8 @@ try {
             'SELECT id, display_name FROM guests WHERE group_id = :group_id ORDER BY sort_order'
         );
         $statement->execute(['group_id' => (int) $group['id']]);
-        $accommodationLocation = trim((string) setting('accommodation_location', ''));
         view('rsvp', [
             'guests' => $statement->fetchAll(),
-            'accommodationShown' => setting('accommodation_enabled', '0') === '1' && $accommodationLocation !== '',
-            'accommodationLocation' => $accommodationLocation,
-            'accommodationClosesAt' => setting_datetime('accommodation_closes_at'),
-            'accommodationUrl' => trim((string) setting('accommodation_url', '')),
-            'accommodationPrices' => accommodation_price_rows(),
-            'accommodationPricesNote' => trim((string) setting('accommodation_prices_note', '')),
         ], 'Anmeldung');
         exit;
     }

@@ -6,3 +6,5 @@
     <?php if (setting('change_contact', '') !== ''): ?><p>Änderungen bitte unter <a href="mailto:<?= h(setting('change_contact')) ?>"><?= h(setting('change_contact')) ?></a> mitteilen.</p><?php endif; ?>
     <a class="button button-secondary" href="/willkommen">Zur Übersicht</a>
 </section>
+
+<?php require APP_ROOT . '/templates/partials/accommodation_card.php'; ?>
