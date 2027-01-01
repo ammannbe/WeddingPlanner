@@ -71,7 +71,7 @@ $activeGroups = array_values(array_filter($groups, static fn (array $group): boo
     <?php foreach ($groups as $group): ?>
         <article class="guest-row<?= $group['active'] ? '' : ' is-inactive' ?>">
             <div class="guest-main">
-                <button class="guest-title copy-value" type="button" data-copy="<?= h($group['normalized_login']) ?>" title="Anmeldename kopieren">
+                <button class="guest-title copy-value" type="button" data-copy="<?= h($group['display_name']) ?>" title="Anmeldename kopieren">
                     <h2><?= h($group['display_name']) ?></h2>
                     <span>Kopieren</span>
                 </button>
