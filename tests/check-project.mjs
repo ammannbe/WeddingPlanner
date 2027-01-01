@@ -95,6 +95,8 @@ const phpSource = files.filter((file) => file.endsWith('.php')).map((file) => fs
 assert(phpSource.includes('Csrf::verify'), 'CSRF-Prüfung fehlt');
 assert(phpSource.includes('admin_password_hash'), 'Brautpaar-Passwort wird nicht in der Datenbank verwaltet');
 assert(index.includes('Security::normalizeLogin'), 'Anmeldename der Haushalte wird nicht normalisiert');
+const guestsTemplate = fs.readFileSync(path.join(root, 'templates/admin_guests.php'), 'utf8');
+assert(!/data-copy="<\?= h\(\$group\['normalized_login'\]\)/.test(guestsTemplate), 'Haushaltsname wird kleingeschrieben kopiert (display_name statt normalized_login verwenden)');
 assert(index.includes('Auth::requireGuest'), 'Gastschutz fehlt');
 assert(index.includes('Auth::requireAdmin'), 'Brautpaar-Schutz fehlt');
 const helperSource = fs.readFileSync(path.join(root, 'app/helpers.php'), 'utf8');
