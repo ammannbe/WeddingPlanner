@@ -65,7 +65,17 @@
         </dl>
     </div>
     <?php if ($bank['has_qr']): ?><div class="qr-wrap">
-        <img src="/bank-qr.svg" width="220" height="220" alt="QR-Code mit Zahlungsangaben">
-        <small>QR-Code mit Zahlungsangaben</small>
+        <button class="qr-open" type="button" data-dialog-open="qr-dialog" aria-label="QR-Code vergrössern">
+            <img src="/bank-qr.svg" width="250" height="250" alt="QR-Code mit Zahlungsangaben">
+        </button>
+        <small>QR-Code mit Zahlungsangaben<br>Zum Vergrössern antippen</small>
     </div><?php endif; ?>
-</section><?php endif; ?>
+</section>
+<?php if ($bank['has_qr']): ?>
+    <dialog class="price-dialog qr-dialog" id="qr-dialog" aria-labelledby="qr-dialog-title">
+        <h2 id="qr-dialog-title">QR-Code mit Zahlungsangaben</h2>
+        <img src="/bank-qr.svg" width="500" height="500" alt="QR-Code mit Zahlungsangaben" loading="lazy">
+        <button class="button button-primary" type="button" data-dialog-close>Schliessen</button>
+    </dialog>
+<?php endif; ?>
+<?php endif; ?>
