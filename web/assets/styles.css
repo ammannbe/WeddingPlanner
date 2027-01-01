@@ -343,15 +343,19 @@ input:focus, textarea:focus { border-color: var(--gold); box-shadow: 0 0 0 3px r
 .reservation-label { color: var(--success); font-weight: 750; }
 .reservation-capacity { color: var(--ink-soft); font-size: .82rem; }
 .wish-thanks-note { margin: 0 0 .9rem; color: var(--ink); font-size: 1.1rem; line-height: 1.6; }
-.bank-card { display: grid; grid-template-columns: 1.5fr .7fr; gap: 2rem; align-items: center; }
+.bank-card { display: grid; grid-template-columns: 1fr auto; gap: 2rem; align-items: center; }
 .bank-details > div { display: grid; grid-template-columns: 130px 1fr; gap: 1rem; padding: .65rem 0; border-bottom: 1px solid rgba(94, 70, 54, .1); }
 .bank-details dt { color: var(--ink-soft); font-size: .72rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
 .bank-details dd { margin: 0; }
 .copy-value { display: flex; align-items: center; gap: .7rem; border: 0; padding: 0; color: var(--ink); background: transparent; font-weight: 750; cursor: pointer; }
 .copy-value span { color: var(--gold-text); font-size: .72rem; }
 .qr-wrap { text-align: center; }
-.qr-wrap img { padding: .7rem; border-radius: 16px; background: #fff; }
-.qr-wrap small { display: block; color: var(--ink-soft); }
+/* The bank QR code has 125 modules (incl. quiet zone): 250px and 500px are whole multiples, so every module renders equally wide. */
+.qr-open { display: inline-block; max-width: 100%; padding: .7rem; border: 0; border-radius: 16px; background: #fff; line-height: 0; cursor: zoom-in; }
+.qr-open img { display: block; width: 250px; max-width: 100%; height: auto; aspect-ratio: 1; }
+.qr-wrap small { display: block; margin-top: .5rem; color: var(--ink-soft); }
+.qr-dialog { max-height: calc(100dvh - 2rem); overflow: auto; text-align: center; }
+.qr-dialog img { display: block; width: 500px; max-width: 100%; height: auto; aspect-ratio: 1; margin: 0 auto 1rem; background: #fff; }
 
 .wall-form { max-width: 760px; }
 .wall-form label { display: block; margin-bottom: .6rem; font: 1.35rem var(--serif); }
